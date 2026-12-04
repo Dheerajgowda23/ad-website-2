@@ -1,74 +1,67 @@
 import type { ReactNode } from 'react';
 
-const ZONE = 'INTRANET';
+const SIGN_IN_STEPS = ['Your ADA email address', 'The code sent to that mailbox', 'The code from your authenticator app'];
 
 export const BrandPanel = () => (
-  <div className="relative hidden overflow-hidden bg-navy-950 px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+  <div className="relative hidden flex-col justify-between overflow-hidden bg-ink px-12 py-12 text-white lg:flex">
     <div
-      className="pointer-events-none absolute inset-0 opacity-[0.14]"
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 opacity-[0.07]"
       style={{
         backgroundImage:
-          'radial-gradient(circle at 20% 20%, #c69a4b 0, transparent 45%), radial-gradient(circle at 80% 0%, #2d5f8f 0, transparent 40%)',
+          'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
+        backgroundSize: '36px 36px',
       }}
     />
     <div className="relative">
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-sm border border-brass-500/60 text-sm font-bold tracking-widest text-brass-300">
-          ADA
-        </div>
-        <div className="text-[13px] leading-tight text-slate-300">
-          Aeronautical Development Agency
-          <br />
-          <span className="text-slate-400">Bengaluru · DRDO</span>
-        </div>
+        <img src="/brand/ada-logo.png" alt="Aeronautical Development Agency" className="h-14 w-14 rounded-full bg-white object-contain p-1" />
+        <img src="/brand/drdo-logo.png" alt="DRDO" className="h-14 w-14 rounded-full bg-white object-contain p-1.5" />
       </div>
-
-      <h1 className="mt-12 max-w-sm text-3xl font-semibold leading-tight">
-        Internship &amp; Project Work Portal
-      </h1>
-      <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-400">
-        Staff access. Referral-driven intake, screening, committee review and the
-        Director&rsquo;s decision — one pipeline, one record.
+      <p className="mt-6 text-sm text-slate-400">Aeronautical Development Agency, Bengaluru</p>
+      <h1 className="mt-2 max-w-md text-3xl leading-tight font-semibold">Internship and project work: staff portal</h1>
+      <p className="mt-4 max-w-md text-[15px] leading-relaxed text-slate-300">
+        Screening, committee review, the Director’s decision, reporting, attendance and certificates, with one record for each student.
       </p>
     </div>
-
-    <dl className="relative grid grid-cols-3 gap-4 border-t border-white/10 pt-6 text-[11px] uppercase tracking-wider text-slate-400">
-      <div>
-        <dt>Zone</dt>
-        <dd className="mt-1 text-sm font-semibold tracking-normal text-white">{ZONE}</dd>
-      </div>
-      <div>
-        <dt>Seats per cycle</dt>
-        <dd className="mt-1 text-sm font-semibold tracking-normal text-white">50 UG · 25 PG</dd>
-      </div>
-      <div>
-        <dt>Stipend</dt>
-        <dd className="mt-1 text-sm font-semibold tracking-normal text-white">None</dd>
-      </div>
-    </dl>
+    <div className="relative max-w-md border-t border-white/10 pt-6">
+      <p className="text-sm font-semibold text-slate-200">Signing in takes three things</p>
+      <ol className="mt-3 space-y-2 text-sm text-slate-300">
+        {SIGN_IN_STEPS.map((text, index) => (
+          <li key={text} className="flex gap-3">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/30 text-xs">{index + 1}</span>
+            {text}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-6 text-xs text-slate-500">For ADA staff on the intranet only. All activity is recorded.</p>
+    </div>
   </div>
 );
 
 export const AuthShell = ({ children }: { children: ReactNode }) => (
-  <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+  <div className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <BrandPanel />
     <div className="flex items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md">{children}</div>
+      <div className="w-full max-w-sm">
+        <div className="mb-8 flex items-center gap-3 lg:hidden">
+          <img src="/brand/ada-logo.png" alt="" className="h-10 w-10 object-contain" />
+          <p className="text-sm font-semibold">ADA staff portal</p>
+        </div>
+        {children}
+      </div>
     </div>
   </div>
 );
 
-export const ZoneBadge = () => (
-  <span className="chip border-navy-700/20 bg-navy-700/5 text-navy-700">Intranet zone</span>
-);
+export const ZoneBadge = () => <span className="badge badge-neutral">Intranet</span>;
 
-export const StepDots = ({ step }: { step: number }) => (
-  <div className="flex items-center gap-2" aria-label={`Step ${step} of 3`}>
-    {[1, 2, 3].map((index) => (
-      <span
-        key={index}
-        className={`h-1.5 w-10 rounded-full ${index <= step ? 'bg-navy-900' : 'bg-slate-200'}`}
-      />
-    ))}
-  </div>
-);
+/** Progress through sign-in. Enrolment (step 4) is the first-time variant of step 3. */
+export const StepDots = ({ step }: { step: number }) => {
+  const shown = Math.min(step, 3);
+  return (
+    <p className="text-sm text-muted" aria-live="polite">
+      Step {shown} of 3
+    </p>
+  );
+};

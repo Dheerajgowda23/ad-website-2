@@ -268,9 +268,14 @@ export const caseworkRouter = (deps: AppDeps): Router => {
   // file is personal data (a college letter, an ID, a police clearance).
   router.get(
     '/applications/:id/documents/:documentId/download',
-    requirePermission(deps, 'screening:read'),
     async (req, res, next) => {
       try {
+        // Screening staff, and committee members for the packets they review
+        // (the scope middleware above has already limited which packets).
+        const role = res.locals.role as Parameters<typeof hasPermission>[0];
+        if (!hasPermission(role, 'screening:read') && !hasPermission(role, 'committee:read')) {
+          throw new ApiError(403, 'FORBIDDEN', 'You do not have access to student documents');
+        }
         if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
         const applicationId = String(req.params.id);
         const documentId = String(req.params.documentId);

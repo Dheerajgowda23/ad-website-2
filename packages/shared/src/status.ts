@@ -32,6 +32,72 @@ export const APPLICATION_STATUSES = [
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
+/** Plain-English status names, shared by the student and staff portals. */
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+  INVITED: 'Invited',
+  IN_PROGRESS: 'Form in progress',
+  SUBMITTED: 'Submitted',
+  RETURNED_FOR_CORRECTION: 'Returned for correction',
+  HR_SCREENING: 'HR screening',
+  REJECTED_ELIGIBILITY: 'Not eligible',
+  COMMITTEE_REVIEW: 'Committee review',
+  NOT_RECOMMENDED: 'Not recommended',
+  DIRECTOR_DECISION: 'Awaiting Director',
+  REJECTED: 'Not selected',
+  OFFER_ISSUED: 'Offer issued',
+  ACCEPTED: 'Offer accepted',
+  DOCUMENT_VERIFIED: 'Documents verified',
+  SECURITY_PASS: 'Security pass issued',
+  IN_TRAINING: 'In training',
+  COMPLETED: 'Training completed',
+  CERTIFICATE_ISSUED: 'Certificate issued',
+  WITHDRAWN: 'Withdrawn',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired',
+};
+
+/** Visual tone for a status: who has the ball, or how it ended. */
+export type StatusTone = 'neutral' | 'waiting' | 'action' | 'success' | 'stopped';
+
+export const STATUS_TONE: Record<ApplicationStatus, StatusTone> = {
+  INVITED: 'neutral',
+  IN_PROGRESS: 'neutral',
+  SUBMITTED: 'action',
+  RETURNED_FOR_CORRECTION: 'waiting',
+  HR_SCREENING: 'action',
+  REJECTED_ELIGIBILITY: 'stopped',
+  COMMITTEE_REVIEW: 'action',
+  NOT_RECOMMENDED: 'stopped',
+  DIRECTOR_DECISION: 'action',
+  REJECTED: 'stopped',
+  OFFER_ISSUED: 'waiting',
+  ACCEPTED: 'action',
+  DOCUMENT_VERIFIED: 'action',
+  SECURITY_PASS: 'action',
+  IN_TRAINING: 'success',
+  COMPLETED: 'action',
+  CERTIFICATE_ISSUED: 'success',
+  WITHDRAWN: 'stopped',
+  CANCELLED: 'stopped',
+  EXPIRED: 'stopped',
+};
+
+/** The route an application travels, in the order ADA's guidelines set out. */
+export const ROUTE_STAGES = [
+  { key: 'submitted', label: 'Submitted', statuses: ['SUBMITTED', 'RETURNED_FOR_CORRECTION'] },
+  { key: 'screening', label: 'HR screening', statuses: ['HR_SCREENING', 'REJECTED_ELIGIBILITY'] },
+  { key: 'committee', label: 'Committee', statuses: ['COMMITTEE_REVIEW', 'NOT_RECOMMENDED'] },
+  { key: 'director', label: 'Director', statuses: ['DIRECTOR_DECISION', 'REJECTED'] },
+  { key: 'offer', label: 'Offer', statuses: ['OFFER_ISSUED'] },
+  { key: 'reporting', label: 'Reporting', statuses: ['ACCEPTED', 'DOCUMENT_VERIFIED', 'SECURITY_PASS'] },
+  { key: 'training', label: 'Training', statuses: ['IN_TRAINING', 'COMPLETED'] },
+  { key: 'certificate', label: 'Certificate', statuses: ['CERTIFICATE_ISSUED'] },
+] as const satisfies readonly { key: string; label: string; statuses: readonly ApplicationStatus[] }[];
+
+/** Index of the stage a status belongs to; -1 before submission. */
+export const routeStageIndex = (status: ApplicationStatus): number =>
+  ROUTE_STAGES.findIndex((stage) => (stage.statuses as readonly ApplicationStatus[]).includes(status));
+
 const FORWARD: Partial<Record<ApplicationStatus, readonly ApplicationStatus[]>> = {
   INVITED: ['IN_PROGRESS', 'EXPIRED'],
   IN_PROGRESS: ['SUBMITTED', 'EXPIRED'],

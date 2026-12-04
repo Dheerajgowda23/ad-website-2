@@ -164,7 +164,15 @@ export const getApplicationPacket = async (
       permanentAddress: app.student.permanentAddress,
       localAddress: app.student.localAddress,
       aadhaarMasked: maskAadhaar(app.student.aadhaarLast4),
+      collegeName: app.student.collegeName,
+      universityName: app.student.universityName,
+      rollNumber: app.student.rollNumber,
+      collegeAddress: app.student.collegeAddress,
+      category: app.student.category,
     },
+    entryChannel: app.entryChannel,
+    committeeBatchId: app.committeeBatchId,
+    cancellationReason: app.cancellationReason,
     lab: { id: app.lab.id, code: app.lab.code, name: app.lab.name },
     sponsor: app.sponsor
       ? { id: app.sponsor.id, name: app.sponsor.fullName, email: app.sponsor.officialEmail }
@@ -402,6 +410,20 @@ export const assignDirectorateAndCommittee = async (
   });
   if (!app) throw notFound('APPLICATION_NOT_FOUND', 'Application not found');
 
+  // Forwarding to the committee follows HR screening and nothing else; without
+  // this check a rejected or finished case could be pushed back into review.
+  if (app.status !== 'HR_SCREENING') {
+    throw badRequest('CANNOT_ASSIGN', `Start HR screening before forwarding to the committee (current status ${app.status})`);
+  }
+
+  if (input.guideId) {
+    const guide = await deps.prisma.user.findFirst({
+      where: { id: input.guideId, role: 'GUIDE', isActive: true, deletedAt: null },
+      select: { id: true },
+    });
+    if (!guide) throw badRequest('GUIDE_NOT_FOUND', 'The selected guide is not an active guide account');
+  }
+
   // Rule 10: An application without a verified signed college letter cannot pass screening
   if (!app.collegeLetterVerifiedAt) {
     throw badRequest(
@@ -523,14 +545,21 @@ export const submitCommitteeReview = async (
       },
     });
 
-    // Quorum: the configured number of reviews, capped by the members actually
-    // assigned to this batch, so a one-member committee is never stuck.
+    // Quorum: the configured number of reviews, capped by the people who can
+    // review, so a one-member committee is never stuck. A batch with named
+    // members counts those; a batch with none is open to the whole committee,
+    // so it counts every active committee member (one reviewer alone must not
+    // decide for the committee).
     const assigned = app.committeeBatchId
       ? await tx.committeeAssignment.count({
           where: { batchId: app.committeeBatchId, isActive: true },
         })
       : 0;
-    const quorum = Math.min(deps.env.COMMITTEE_QUORUM, Math.max(1, assigned));
+    const pool =
+      assigned > 0
+        ? assigned
+        : await tx.user.count({ where: { role: 'COMMITTEE', isActive: true, deletedAt: null } });
+    const quorum = Math.min(deps.env.COMMITTEE_QUORUM, Math.max(1, pool));
 
     const reviews = await tx.review.findMany({
       where: { applicationId: app.id, submittedAt: { not: null } },

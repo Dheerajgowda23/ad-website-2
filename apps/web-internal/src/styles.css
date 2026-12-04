@@ -1,53 +1,163 @@
 @import 'tailwindcss';
 
+/*
+ * ADA staff portal - design tokens.
+ * Colours follow the public landing page (navy ink, ADA blue for primary
+ * actions). The typeface is the system UI font: the intranet has no internet,
+ * so nothing is fetched from a font service.
+ */
 @theme {
+  --color-ink: #0b1a2f;
+  --color-ink-soft: #3b4a5e;
+  --color-muted: #64748b;
+  --color-paper: #f6f8fb;
+  --color-rule: #d8dee8;
+  --color-rule-soft: #e8ecf2;
+  --color-ada: #1d4ed8;
+  --color-ada-dark: #1e40af;
+  --color-ada-tint: #eaf0fe;
   --color-navy-950: #0b1a2f;
   --color-navy-900: #102542;
   --color-navy-800: #16314f;
   --color-navy-700: #1d3f63;
-  --color-brass-500: #c69a4b;
-  --color-brass-300: #e3c489;
-  --font-sans: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
   margin: 0;
-  background: #f4f6f9;
-  color: var(--color-navy-950);
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-.field {
-  @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition;
+:focus-visible {
+  outline: 2px solid var(--color-ada);
+  outline-offset: 2px;
 }
-.field:focus {
-  @apply border-navy-700 ring-2 ring-navy-700/20;
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@layer components {
+/* ---- Buttons --------------------------------------------------------- */
+.btn,
+.btn-secondary,
+.btn-danger,
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors;
 }
 .btn {
-  @apply inline-flex w-full items-center justify-center gap-2 rounded-md bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white transition;
+  @apply bg-ada text-white hover:bg-ada-dark;
 }
-.btn:hover {
-  @apply bg-navy-800;
+.btn-secondary {
+  @apply border border-rule bg-white text-ink hover:border-slate-400 hover:bg-slate-50;
 }
-.btn:disabled {
-  @apply cursor-not-allowed opacity-60;
+.btn-danger {
+  @apply border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50;
 }
-.btn-quiet {
-  @apply inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700;
+.btn-ghost {
+  @apply px-2 text-ada hover:bg-ada-tint;
 }
-.btn-quiet:hover {
-  @apply border-slate-400 bg-slate-50;
+.btn:disabled,
+.btn-secondary:disabled,
+.btn-danger:disabled,
+.btn-ghost:disabled {
+  @apply cursor-not-allowed opacity-50;
 }
+.btn-sm {
+  @apply px-2.5 py-1 text-[13px];
+}
+.btn-block {
+  @apply w-full;
+}
+
+/* ---- Form fields ----------------------------------------------------- */
 .label {
-  @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500;
+  @apply mb-1 block text-[13px] font-semibold text-ink-soft;
 }
-.chip {
-  @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold;
+.hint {
+  @apply mt-1 text-xs text-muted;
+}
+.field {
+  @apply w-full rounded-md border border-rule bg-white px-3 py-2 text-sm text-ink outline-none transition-colors placeholder:text-slate-400;
+}
+.field:focus {
+  @apply border-ada ring-2 ring-ada/15;
+}
+.field:disabled {
+  @apply bg-slate-50 text-muted;
+}
+
+/* ---- Surfaces -------------------------------------------------------- */
+.card {
+  @apply rounded-lg border border-rule bg-white;
+}
+.card-pad {
+  @apply p-5;
+}
+.section-title {
+  @apply text-[15px] font-semibold text-ink;
+}
+
+/* ---- Tables ---------------------------------------------------------- */
+.table {
+  @apply w-full border-collapse text-left text-sm;
+}
+.table th {
+  @apply border-b border-rule bg-slate-50 px-4 py-2.5 text-[13px] font-semibold text-ink-soft;
+}
+.table td {
+  @apply border-b border-rule-soft px-4 py-3 align-top;
+}
+.table tbody tr:last-child td {
+  @apply border-b-0;
+}
+.table tbody tr.row-link {
+  @apply cursor-pointer hover:bg-ada-tint/50;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* ---- Status badges --------------------------------------------------- */
+.badge {
+  @apply inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+}
+.badge::before {
+  content: '';
+  @apply h-1.5 w-1.5 rounded-full bg-current;
+}
+.badge-neutral {
+  @apply bg-slate-100 text-slate-600;
+}
+.badge-action {
+  @apply bg-ada-tint text-ada-dark;
+}
+.badge-waiting {
+  @apply bg-amber-50 text-amber-800;
+}
+.badge-success {
+  @apply bg-emerald-50 text-emerald-800;
+}
+.badge-stopped {
+  @apply bg-red-50 text-red-700;
+}
 }

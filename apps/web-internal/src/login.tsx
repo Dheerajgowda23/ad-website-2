@@ -101,7 +101,7 @@ export const LoginPage = () => {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] });
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     },
     onError: (mutationError) => setError(errorText(mutationError)),
   });
@@ -114,14 +114,14 @@ export const LoginPage = () => {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] });
-      navigate('/dashboard', { replace: true });
+      navigate('/', { replace: true });
     },
     onError: (mutationError) => setError(errorText(mutationError)),
   });
 
   const devHint = (label: string, value: string | null, apply: (code: string) => void) =>
     value ? (
-      <div className="mt-4 rounded-md border border-dashed border-brass-500/60 bg-brass-500/10 px-3 py-2 text-xs text-navy-900">
+      <div className="mt-4 rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs text-ink">
         <span className="font-semibold">Development code</span> · {label}{' '}
         <code className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-[13px] font-semibold">{value}</code>
         <button type="button" className="ml-2 underline" onClick={() => apply(value)}>
@@ -137,8 +137,8 @@ export const LoginPage = () => {
         <ZoneBadge />
       </div>
 
-      <h2 className="text-2xl font-semibold text-navy-950">Staff sign in</h2>
-      <p className="mt-1.5 text-sm text-slate-500">
+      <h2 className="text-2xl font-semibold text-ink">Sign in</h2>
+      <p className="mt-1.5 text-sm text-muted">
         {step === 1 && 'Use your ADA email address. We send a one-time code to it.'}
         {step === 2 && 'Enter the six-digit code from your ADA mailbox.'}
         {step === 3 && 'Enter the code from your enrolled authenticator.'}
@@ -168,10 +168,10 @@ export const LoginPage = () => {
               required
             />
           </div>
-          <button className="btn" type="submit" disabled={requestOtp.isPending}>
+          <button className="btn btn-block" type="submit" disabled={requestOtp.isPending}>
             {requestOtp.isPending ? 'Sending code…' : 'Send code'}
           </button>
-          <p className="text-[11px] leading-relaxed text-slate-400">
+          <p className="text-xs leading-relaxed text-muted">
             Only @ada.gov.in addresses are accepted. Students do not sign in here — they redeem a
             referral code on the public portal.
           </p>
@@ -192,7 +192,7 @@ export const LoginPage = () => {
             </label>
             <input
               id="otp"
-              className="field font-mono text-lg tracking-[0.4em]"
+              className="field mono text-center text-lg tracking-[0.4em]"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
@@ -202,12 +202,12 @@ export const LoginPage = () => {
               required
             />
           </div>
-          <button className="btn" type="submit" disabled={verifyOtp.isPending || otp.length !== 6}>
+          <button className="btn btn-block" type="submit" disabled={verifyOtp.isPending || otp.length !== 6}>
             {verifyOtp.isPending ? 'Checking…' : 'Continue'}
           </button>
           <button
             type="button"
-            className="text-xs font-semibold text-navy-700 underline"
+            className="btn-ghost btn-sm"
             onClick={() => {
               setStep(1);
               setOtp('');
@@ -234,7 +234,7 @@ export const LoginPage = () => {
             </label>
             <input
               id="totp"
-              className="field font-mono text-lg tracking-[0.4em]"
+              className="field mono text-center text-lg tracking-[0.4em]"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
@@ -244,7 +244,7 @@ export const LoginPage = () => {
               required
             />
           </div>
-          <button className="btn" type="submit" disabled={verifyTotp.isPending || totp.length !== 6}>
+          <button className="btn btn-block" type="submit" disabled={verifyTotp.isPending || totp.length !== 6}>
             {verifyTotp.isPending ? 'Verifying…' : 'Sign in'}
           </button>
           {devHint('authenticator', devTotp, setTotp)}
@@ -265,11 +265,11 @@ export const LoginPage = () => {
               alt="Authenticator enrolment QR code"
               className="mx-auto h-48 w-48"
             />
-            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               Scan with Microsoft Authenticator, Google Authenticator or FreeOTP. If the camera
               cannot be used, add this key by hand:
             </p>
-            <code className="mt-1 block break-all rounded bg-slate-50 px-2 py-1 font-mono text-[11px] text-navy-900">
+            <code className="mono mt-1 block rounded bg-slate-50 px-2 py-1 text-xs break-all text-ink">
               {enrolment.secret}
             </code>
           </div>
@@ -279,7 +279,7 @@ export const LoginPage = () => {
             </label>
             <input
               id="enrol-code"
-              className="field font-mono text-lg tracking-[0.4em]"
+              className="field mono text-center text-lg tracking-[0.4em]"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
@@ -290,7 +290,7 @@ export const LoginPage = () => {
             />
           </div>
           <button
-            className="btn"
+            className="btn btn-block"
             type="submit"
             disabled={completeEnrolment.isPending || totp.length !== 6}
           >

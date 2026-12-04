@@ -236,6 +236,7 @@ afterAll(async () => {
     },
   });
 
+  await owner.committeeAssignment.deleteMany({ where: { batchId: `BATCH-${suffix}` } });
   await owner.referralCode.deleteMany({ where: { labId } });
   await owner.sponsor.deleteMany({ where: { labId } });
   await owner.user.deleteMany({
@@ -647,13 +648,19 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
   });
 
   it('M5: Admin & HR assigns directorate & committee, Committee scores packet', async () => {
+    // A batch with one named member: that member's review is the quorum.
+    const batchId = `BATCH-${suffix}`;
+    await owner.committeeAssignment.create({
+      data: { intakeYear: 2026, batchId, userId: committeeUser.id, assignedBy: adminHrUser.id },
+    });
+
     // Admin assigns directorate and committee
     const assignRes = await adminHrAgent
       .post(`/api/staff/casework/applications/${createdApplicationId}/assign`)
       .send({
         directorateId,
         guideId: guideUser.id,
-        committeeBatchId: 'BATCH-2026-A',
+        committeeBatchId: batchId,
       })
       .expect(200);
 

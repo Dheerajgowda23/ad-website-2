@@ -165,6 +165,16 @@ describe('Staff see and act only on their own cases', () => {
       .expect(404);
   });
 
+  it('an open batch needs more than one committee review before it moves on', async () => {
+    const review = { score: 75, remarks: 'Suitable topic and background', recommendation: 'RECOMMEND' };
+    const first = await agents.memberOffBatch!.post(`/api/staff/casework/applications/${ids.apps.open}/review`).send(review).expect(200);
+    expect(first.body.quorumReached).toBe(false);
+    const second = await agents.memberOnBatch!.post(`/api/staff/casework/applications/${ids.apps.open}/review`).send(review).expect(200);
+    expect(second.body.quorumReached).toBe(true);
+    const row = await owner.application.findUnique({ where: { id: ids.apps.open } });
+    expect(row?.status).toBe('DIRECTOR_DECISION');
+  });
+
   it('a committee member cannot read packets that are not in review', async () => {
     await agents.memberOnBatch!.get(`/api/staff/casework/applications/${ids.apps.submitted}`).expect(404);
     await agents.memberOnBatch!.get(`/api/staff/casework/applications/${ids.apps.submitted}/summary-pdf`).expect(404);
