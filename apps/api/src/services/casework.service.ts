@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   maskAadhaar,
   SEAT_OCCUPYING_STATUSES,
@@ -18,8 +18,10 @@ export const listApplicationsForStaff = async (
     directorateId?: string;
     search?: string;
   },
+  /** The caller's visibility (access.service applicationScope). Required: no unscoped listing. */
+  scope: Prisma.ApplicationWhereInput,
 ) => {
-  const where: any = { deletedAt: null };
+  const where: any = { deletedAt: null, AND: [scope] };
 
   if (filters.status) {
     where.status = filters.status;

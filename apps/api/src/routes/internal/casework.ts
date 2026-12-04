@@ -6,6 +6,7 @@ import { requirePermission } from '../../middleware/auth.js';
 import { attendanceReport } from '../../services/casework.service.js';
 import { downloadName, readStoredFile } from '../../lib/storage.js';
 import { requireFeatureFlag } from '../../middleware/feature-flag.js';
+import { applicationScope, assertApplicationInScope } from '../../services/access.service.js';
 import {
   returnForCorrectionSchema,
   rejectEligibilitySchema,
@@ -72,6 +73,7 @@ export const caseworkRouter = (deps: AppDeps): Router => {
       const items = await listApplicationsForStaff(
         { prisma: deps.prisma },
         { status, level, directorateId, search },
+        await applicationScope(deps.prisma, res.locals.staff),
       );
 
       const headers = [
@@ -230,8 +232,22 @@ export const caseworkRouter = (deps: AppDeps): Router => {
       const items = await listApplicationsForStaff(
         { prisma: deps.prisma },
         { status, level, directorateId, search },
+        await applicationScope(deps.prisma, res.locals.staff),
       );
       res.json({ applications: items });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Every /applications/:id route below (reads and actions) is limited to the
+  // caller's own cases; an out-of-scope id answers 404.
+  router.use('/applications/:id', async (req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      if (req.params.id === 'bulk') return next();
+      await assertApplicationInScope(deps.prisma, res.locals.staff, String(req.params.id));
+      next();
     } catch (err) {
       next(err);
     }
@@ -868,6 +884,7 @@ export const caseworkRouter = (deps: AppDeps): Router => {
         if (rows.length === 0) throw badRequest('EMPTY_IMPORT', 'No attendance rows found');
         if (rows.length > 500) throw badRequest('IMPORT_TOO_LARGE', 'Import at most 500 rows at a time');
 
+        const importScope = await applicationScope(deps.prisma, staff);
         const imported: string[] = [];
         const failed: { row: number; applicationNo: string; error: string }[] = [];
 
@@ -882,11 +899,12 @@ export const caseworkRouter = (deps: AppDeps): Router => {
             if (Number(present) > Number(total)) {
               throw badRequest('INVALID_ATTENDANCE', 'Present days cannot exceed total days');
             }
+            // Only the importing guide's own trainees; others look the same as unknown numbers.
             const app = await deps.prisma.application.findFirst({
-              where: { applicationNo: applicationNo ?? '', deletedAt: null },
+              where: { AND: [{ applicationNo: applicationNo ?? '', deletedAt: null }, importScope] },
               select: { id: true },
             });
-            if (!app) throw badRequest('APPLICATION_NOT_FOUND', 'No application with that number');
+            if (!app) throw badRequest('APPLICATION_NOT_FOUND', 'No application with that number among your trainees');
 
             await enterAttendance({ prisma: deps.prisma }, app.id, staff.id, entry, req.ip ?? null);
             imported.push(applicationNo ?? '');

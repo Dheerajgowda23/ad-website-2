@@ -58,6 +58,20 @@ Demo staff logins (development only — the email code and authenticator code ar
 | Sponsor (ADA employee) | `sponsor.lrde@ada.gov.in` |
 
 Stop everything with `scripts\local\stop.ps1`. Logs are in `%USERPROFILE%\ada-local\logs`.
+Run `start.ps1` as shown, without piping its output (`| Out-Null`, `| Select …`): the background servers inherit the pipe and the command never returns.
+
+### Who sees what in the staff portal
+
+| Role | Sees / acts on |
+|---|---|
+| Admin & HR, Director | every application |
+| Committee | applications in committee review (only their own batch, if the batch has named members) and ones they reviewed |
+| Guide | their assigned trainees; trainees of their directorate with no guide named yet |
+| Directorate head | their directorate |
+| Security | students at reporting/training stage (accepted → in training) |
+| Sponsor (ADA employee) | their own referrals |
+
+Anything outside that answers "not found".
 
 ### After you change code
 
