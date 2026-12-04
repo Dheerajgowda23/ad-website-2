@@ -127,15 +127,44 @@ export const TERMINAL_STATUSES: readonly ApplicationStatus[] = [
   'EXPIRED',
 ];
 
-/** Statuses that occupy a seat. Reserved is counted separately at offer issue. */
+/**
+ * Statuses that occupy a seat. The guideline limits are concurrent ("at any time
+ * during the year"), so a trainee who has finished (COMPLETED, CERTIFICATE_ISSUED)
+ * frees the seat. Offers not yet accepted are counted separately as reserved.
+ */
 export const SEAT_OCCUPYING_STATUSES: readonly ApplicationStatus[] = [
   'ACCEPTED',
   'DOCUMENT_VERIFIED',
   'SECURITY_PASS',
   'IN_TRAINING',
-  'COMPLETED',
-  'CERTIFICATE_ISSUED',
 ];
+
+/** Concurrent places, guideline para 2: 50 UG and 25 PG at any time. */
+export const SEAT_LIMITS = { UG: 50, PG: 25 } as const;
+
+/**
+ * Permitted duration in weeks, guideline para 2: UG project training 12-20 weeks
+ * (maximum); PG project work 6-12 months (26-52 weeks).
+ */
+export const DURATION_WEEKS = {
+  UG: { min: 12, max: 20, text: '12 to 20 weeks' },
+  PG: { min: 26, max: 52, text: '6 to 12 months (26 to 52 weeks)' },
+} as const;
+
+/** Why a duration breaks the guidelines, or null when it is fine. */
+export const durationProblem = (
+  level: Level,
+  weeks: number | null | undefined,
+  startDate?: string | null,
+  endDate?: string | null,
+): string | null => {
+  const band = DURATION_WEEKS[level];
+  if (weeks === null || weeks === undefined || weeks < band.min || weeks > band.max) {
+    return `${level === 'UG' ? 'Undergraduate' : 'Postgraduate'} training must last ${band.text}.`;
+  }
+  if (startDate && endDate && endDate <= startDate) return 'The end date must be after the start date.';
+  return null;
+};
 
 export const canTransition = (from: ApplicationStatus, to: ApplicationStatus): boolean => {
   if (from === to) return false;

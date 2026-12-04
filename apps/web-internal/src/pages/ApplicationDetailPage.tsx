@@ -159,6 +159,15 @@ export const ApplicationDetailPage = () => {
     setDialog('confirm');
   };
 
+  // Certificate rule: every recorded month at 100%, and at least one month recorded.
+  const attendanceShort = p.attendance.filter((r) => r.presentDays < r.totalDays).map((r) => r.month);
+  const attendanceIssue =
+    p.attendance.length === 0
+      ? 'No attendance recorded yet. The guide must record it before a certificate can be issued.'
+      : attendanceShort.length > 0
+        ? `Attendance is below 100% (${attendanceShort.join(', ')}). The guidelines require 100% for a certificate.`
+        : undefined;
+
   /* Next steps: only what this role may do at this stage. */
   const steps: { label: string; detail: string; onClick: () => void; tone?: 'primary' | 'danger' | 'secondary'; disabled?: string }[] = [];
   const atScreening = status === 'SUBMITTED' || status === 'HR_SCREENING';
@@ -236,8 +245,8 @@ export const ApplicationDetailPage = () => {
   if (can('pass:issue') && status === 'DOCUMENT_VERIFIED') {
     steps.push({ label: 'Issue security pass', detail: 'Record the pass number; training starts.', onClick: () => setDialog('pass') });
   }
-  if (can('attendance:write') && status === 'IN_TRAINING') {
-    steps.push({ label: 'Record attendance', detail: 'Days present for a month.', onClick: () => setDialog('attendance'), tone: 'secondary' });
+  if (can('attendance:write') && (status === 'IN_TRAINING' || status === 'COMPLETED')) {
+    steps.push({ label: 'Record attendance', detail: status === 'COMPLETED' ? 'Correct a month before the certificate is issued.' : 'Days present for a month.', onClick: () => setDialog('attendance'), tone: 'secondary' });
   }
   if (can('clearance:write') && status === 'IN_TRAINING') {
     steps.push({
@@ -246,7 +255,12 @@ export const ApplicationDetailPage = () => {
       onClick: () =>
         ask({
           title: 'Give guide clearance',
-          body: 'Confirm the trainee has completed the work, returned all data and material, and submitted a copy of the project report to the Technology/Project Director.',
+          body: (
+            <>
+              <p>Confirm the trainee has completed the work, returned all data and material, and submitted a copy of the project report to the Technology/Project Director.</p>
+              {attendanceIssue && <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{attendanceIssue} You can correct attendance after clearance.</p>}
+            </>
+          ),
           button: 'Give clearance',
           path: 'complete',
           success: 'Guide clearance recorded. Training marked complete.',
@@ -265,6 +279,7 @@ export const ApplicationDetailPage = () => {
           path: 'certificate',
           success: 'Certificate issued.',
         }),
+      disabled: attendanceIssue,
     });
   }
 
@@ -710,7 +725,7 @@ const DecideDialog = ({ level, onClose, onSubmit, pending }: { level: Level; onC
     <Dialog
       title="Record decision"
       onClose={onClose}
-      footer={<Footer onClose={onClose} pending={pending} disabled={decision === 'APPROVE' && !reportingDate} label={decision === 'APPROVE' ? 'Approve and issue offer' : 'Reject application'} danger={decision === 'REJECT'} />}
+      footer={<Footer onClose={onClose} pending={pending} disabled={decision === 'APPROVE' && (!reportingDate || (full && !override))} label={decision === 'APPROVE' ? 'Approve and issue offer' : 'Reject application'} danger={decision === 'REJECT'} />}
     >
       <form
         id="action-form"
@@ -744,6 +759,9 @@ const DecideDialog = ({ level, onClose, onSubmit, pending }: { level: Level; onC
             <Field label="Reporting date" htmlFor="reporting" hint="The student must report on this date; a missed date cancels the registration.">
               <input id="reporting" type="date" className="field" min={todayIso()} value={reportingDate} onChange={(e) => setReportingDate(e.target.value)} required />
             </Field>
+            {full && !can('capacity:override') && (
+              <p className="text-sm text-amber-900">All {level} places are taken. An offer can be made when a place frees up.</p>
+            )}
             {full && can('capacity:override') && (
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={override} onChange={(e) => setOverride(e.target.checked)} />

@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   maskAadhaar,
   SEAT_OCCUPYING_STATUSES,
+  SEAT_LIMITS,
+  hasPermission,
   type ApplicationStatus,
   type Level,
 } from '@ada/shared';
@@ -657,6 +659,24 @@ export const directorDecision = async (
     throw badRequest('CANNOT_DECIDE', `Application is in status ${app.status}, not awaiting DIRECTOR_DECISION`);
   }
 
+  // Guideline para 2: at most 50 UG and 25 PG trainees at any time. Occupied
+  // and offered-but-not-accepted places both count. Only a role holding
+  // capacity:override may go beyond, and the override is audited.
+  const overriding = input.decision === 'APPROVE' && input.capacityOverride === true;
+  if (overriding && !hasPermission(director.role, 'capacity:override')) {
+    throw forbidden('FORBIDDEN', 'You may not approve beyond the seat limit');
+  }
+  if (input.decision === 'APPROVE' && !overriding) {
+    const ledger = await getSeatLedger(deps);
+    const seats = app.level === 'UG' ? ledger.summary.ug : ledger.summary.pg;
+    if (seats.available <= 0) {
+      throw conflict(
+        'SEATS_FULL',
+        `All ${seats.capacity} ${app.level} places are taken (${seats.occupied} in use, ${seats.reserved} offered). Approve only after a place frees up, or record an override.`,
+      );
+    }
+  }
+
   const now = new Date();
 
   await deps.prisma.$transaction(async (tx) => {
@@ -842,8 +862,10 @@ export const enterAttendance = async (
   const app = await deps.prisma.application.findUnique({ where: { id: applicationId } });
   if (!app) throw notFound('APPLICATION_NOT_FOUND', 'Application not found');
 
-  if (app.status !== 'IN_TRAINING') {
-    throw badRequest('NOT_IN_TRAINING', `Attendance can only be recorded while IN_TRAINING, current: ${app.status}`);
+  // Recorded during training, and still correctable after guide clearance until
+  // the certificate is issued (the certificate depends on it being complete).
+  if (app.status !== 'IN_TRAINING' && app.status !== 'COMPLETED') {
+    throw badRequest('NOT_IN_TRAINING', `Attendance can only be recorded during training or before the certificate, current: ${app.status}`);
   }
 
   const now = new Date();
@@ -953,6 +975,23 @@ export const issueCertificate = async (
     throw badRequest('NOT_COMPLETED', `Certificates can only be issued for COMPLETED training, current: ${app.status}`);
   }
 
+  // Annexure I item 9 / Annexure II item 8: a certificate needs 100% attendance
+  // over the training period. Every recorded month must be full, and at least
+  // one month must have been recorded.
+  const attendance = await deps.prisma.attendance.findMany({ where: { applicationId: app.id }, orderBy: { month: 'asc' } });
+  if (attendance.length === 0) {
+    throw badRequest('ATTENDANCE_MISSING', 'No attendance has been recorded. The guide must record attendance before a certificate can be issued.');
+  }
+  const short = attendance.filter((row) => row.presentDays < row.totalDays);
+  if (short.length > 0) {
+    const present = attendance.reduce((sum, row) => sum + row.presentDays, 0);
+    const total = attendance.reduce((sum, row) => sum + row.totalDays, 0);
+    throw badRequest(
+      'ATTENDANCE_BELOW_100',
+      `Attendance is ${present} of ${total} days (short in ${short.map((row) => row.month).join(', ')}). The guidelines require 100% attendance for a certificate.`,
+    );
+  }
+
   const currentYear = new Date().getFullYear();
   const count = await deps.prisma.certificate.count();
   const serialNo = serialNoOverride ?? `ADA/CERT/${currentYear}/${String(count + 1).padStart(4, '0')}`;
@@ -1006,8 +1045,8 @@ export const getSeatLedger = async (deps: { prisma: PrismaClient }) => {
     },
   });
 
-  const totalUgCapacity = 50; // Hard policy limit
-  const totalPgCapacity = 25; // Hard policy limit
+  const totalUgCapacity = SEAT_LIMITS.UG;
+  const totalPgCapacity = SEAT_LIMITS.PG;
 
   let ugOccupied = 0;
   let pgOccupied = 0;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { STATUS_LABELS, type ApplicationStatus, type Level } from '@ada/shared';
+import { DURATION_WEEKS, STATUS_LABELS, durationProblem, type ApplicationStatus, type Level } from '@ada/shared';
 import { api, ApiError } from './api.js';
 import { Dialog, ErrorNote, Facts, Field, PublicShell, RouteBar, StatusBadge, formatDate } from './ui.js';
 
@@ -245,7 +245,9 @@ export const ApplicationPage = () => {
     document.getElementById('form-steps')?.scrollIntoView({ block: 'start' });
   };
   const saveAndNext = () => saveDraft.mutate(form, { onSuccess: () => goTo(stepIndex + 1) });
-  const weeksRange = app.level === 'UG' ? { min: 12, max: 20, text: '12 to 20 weeks for undergraduates' } : { min: 24, max: 52, text: '6 to 12 months (24–52 weeks) for postgraduates' };
+  // Same rule the server enforces (guideline para 2).
+  const weeksRange = DURATION_WEEKS[app.level];
+  const durationIssue = durationProblem(app.level, form.durationWeeks === '' ? null : Number(form.durationWeeks), form.startDate, form.endDate);
   const canWithdraw = !['WITHDRAWN', 'CANCELLED', 'EXPIRED', 'REJECTED', 'REJECTED_ELIGIBILITY', 'NOT_RECOMMENDED', 'COMPLETED', 'CERTIFICATE_ISSUED'].includes(status);
   const docRow = (doc: { kind: string; label: string; detail: string; required: boolean }) => {
     const existing = app.documents.find((d) => d.kind === doc.kind);
@@ -531,7 +533,7 @@ export const ApplicationPage = () => {
               {step === 'project' && (
                 <div className="space-y-5">
                   <div className="grid gap-5 md:grid-cols-3">
-                    <Field label="Duration in weeks" htmlFor="durationWeeks" hint={weeksRange.text}>
+                    <Field label="Duration in weeks" htmlFor="durationWeeks" hint={`${app.level === 'UG' ? 'Undergraduate' : 'Postgraduate'}: ${weeksRange.text}.`} error={form.durationWeeks !== '' && durationIssue && !datesInvalid ? durationIssue : null}>
                       <input
                         id="durationWeeks"
                         type="number"
@@ -611,6 +613,7 @@ export const ApplicationPage = () => {
                       ['Project', form.topic],
                       ['Period', `${formatDate(form.startDate)} to ${formatDate(form.endDate)} (${form.durationWeeks} weeks)`],
                       ['College letter', hasLetter ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ...(durationIssue ? ([['Duration', <span className="font-semibold text-red-700">{durationIssue}</span>]] as [string, ReactNode][]) : []),
                     ]}
                   />
                   {status !== 'SUBMITTED' && (
@@ -651,11 +654,11 @@ export const ApplicationPage = () => {
                   </button>
                 )
               ) : status === 'SUBMITTED' ? (
-                <button type="button" className="btn" disabled={saveEdit.isPending || synopsisWords > 150 || datesInvalid} onClick={() => saveEdit.mutate(form)}>
+                <button type="button" className="btn" disabled={saveEdit.isPending || synopsisWords > 150 || Boolean(durationIssue)} onClick={() => saveEdit.mutate(form)}>
                   {saveEdit.isPending ? 'Saving…' : 'Save changes'}
                 </button>
               ) : (
-                <button type="button" className="btn" disabled={submit.isPending || !form.declarationSigned || synopsisWords > 150 || datesInvalid || !hasLetter} onClick={() => submit.mutate(form)}>
+                <button type="button" className="btn" disabled={submit.isPending || !form.declarationSigned || synopsisWords > 150 || Boolean(durationIssue) || !hasLetter} onClick={() => submit.mutate(form)}>
                   {submit.isPending ? 'Submitting…' : status === 'RETURNED_FOR_CORRECTION' ? 'Submit again' : 'Submit application'}
                 </button>
               )}

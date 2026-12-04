@@ -166,7 +166,7 @@ describe('Admin & HR receipt register', () => {
       })
       .expect(201);
 
-    const submit = await student.post('/api/public/application/submit').send({
+    const form = {
       fullName: 'Postal Student',
       dob: '2003-02-02',
       fatherName: 'Postal Parent',
@@ -193,7 +193,14 @@ describe('Admin & HR receipt register', () => {
       topic: 'Flight control law verification',
       synopsis: 'Verification of a simplified pitch-axis control law in simulation.',
       declarationSigned: true,
-    });
+    };
+
+    // 30 weeks is outside the undergraduate band (12-20 weeks): refused on the server.
+    const tooLong = await student.post('/api/public/application/submit').send({ ...form, durationWeeks: 30, endDate: '2026-12-28' });
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.error.code).toBe('DURATION_NOT_PERMITTED');
+
+    const submit = await student.post('/api/public/application/submit').send(form);
     expect(submit.status, JSON.stringify(submit.body)).toBe(200);
     expect(submit.body.applicationNo).toMatch(new RegExp(`^ADA/INT/P/\\d{4}/\\d{4}$`));
   });

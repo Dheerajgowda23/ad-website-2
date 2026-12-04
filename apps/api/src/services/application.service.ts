@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  durationProblem,
   formatApplicationNo,
   isEditable,
   isLocked,
@@ -121,6 +122,10 @@ export const submitStudentApplication = async (
       'The signed and sealed recommendation letter from your college must be uploaded before submitting.',
     );
   }
+
+  // Guideline para 2: UG 12-20 weeks, PG 6-12 months. The form warns; this enforces.
+  const durationIssue = durationProblem(application.level, input.durationWeeks, input.startDate, input.endDate);
+  if (durationIssue) throw badRequest('DURATION_NOT_PERMITTED', durationIssue);
 
   const now = new Date();
   const aadhaarRefHash = hashAadhaar(input.aadhaarLast4, deps.env);
@@ -334,6 +339,18 @@ export const editSubmittedApplication = async (
       'REVISION_MISMATCH',
       'This application was modified on another device or window. Please refresh and try again.',
     );
+  }
+
+  // The edited period must still fit the guideline duration for the level.
+  if (input.durationWeeks !== undefined || input.startDate !== undefined || input.endDate !== undefined) {
+    const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    const problem = durationProblem(
+      application.level,
+      input.durationWeeks ?? application.durationWeeks,
+      input.startDate ?? iso(application.startDate),
+      input.endDate ?? iso(application.endDate),
+    );
+    if (problem) throw badRequest('DURATION_NOT_PERMITTED', problem);
   }
 
   const changedFields: string[] = [];

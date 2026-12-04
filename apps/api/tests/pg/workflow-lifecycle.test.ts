@@ -831,7 +831,20 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
 
     expect(compRes.body.status).toBe('COMPLETED');
 
-    // 5. Admin & HR issues certificate
+    // 5. July was imported at 20 of 22 days: no certificate below 100% attendance.
+    const refused = await adminHrAgent
+      .post(`/api/staff/casework/applications/${createdApplicationId}/certificate`)
+      .expect(400);
+    expect(refused.body.error.code).toBe('ATTENDANCE_BELOW_100');
+    expect(refused.body.error.message).toContain('2026-07');
+
+    // The register was wrong: the guide can still correct July after clearance.
+    await guideAgent
+      .post(`/api/staff/casework/applications/${createdApplicationId}/attendance`)
+      .send({ month: '2026-07', presentDays: 22, totalDays: 22 })
+      .expect(200);
+
+    // 5a. Admin & HR issues certificate
     const certRes = await adminHrAgent
       .post(`/api/staff/casework/applications/${createdApplicationId}/certificate`)
       .expect(200);
