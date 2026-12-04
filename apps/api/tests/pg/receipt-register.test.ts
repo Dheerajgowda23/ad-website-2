@@ -204,4 +204,31 @@ describe('Admin & HR receipt register', () => {
     expect(row.codeState).toBe('USED');
     expect(row.application.applicationNo).toMatch(/^ADA\/INT\/P\//);
   });
+
+  it('lets Admin & HR revoke an unused receipt code, which then cannot be redeemed', async () => {
+    const issued = await adminAgent
+      .post('/api/staff/referrals/receipts')
+      .send({ ...receipt, studentName: 'Revoked Student', studentEmail: `revoked-${suffix}@college.edu.in` })
+      .expect(200);
+    const list = await adminAgent.get('/api/staff/referrals/receipts').expect(200);
+    const row = list.body.receipts.find((r: { receiptNo: string }) => r.receiptNo === issued.body.receiptNo);
+
+    await adminAgent.post(`/api/staff/referrals/receipts/${row.codeId}/revoke`).send({}).expect(200);
+
+    const after = await adminAgent.get('/api/staff/referrals/receipts').expect(200);
+    expect(after.body.receipts.find((r: { codeId: string }) => r.codeId === row.codeId).codeState).toBe('REVOKED');
+    const redeem = await request(publicApp).post('/api/public/auth/redeem').send({ code: issued.body.code });
+    expect(redeem.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('does not let the receipt route revoke an employee referral code', async () => {
+    await sponsorAgent
+      .post('/api/staff/referrals')
+      .send({ level: 'UG', studentName: 'Employee Referral', studentEmail: `emp-${suffix}@college.edu.in` })
+      .expect(200);
+    const code = await owner.referralCode.findFirst({ where: { issuedBy: userIds[1], entryChannel: 'REFERRED' } });
+    const res = await adminAgent.post(`/api/staff/referrals/receipts/${code!.id}/revoke`).send({});
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('NOT_A_RECEIPT_CODE');
+  });
 });

@@ -1016,7 +1016,7 @@ export const DashboardPage = () => {
                         )}
                       </td>
                       <td className="p-3 text-right">
-                        {r.isRevocable && (
+                        {r.isRevocable && permissions.includes('referral:revoke:own') && (
                           <button
                             onClick={() => revokeReferralMut.mutate(r.id)}
                             className="text-xs text-rose-600 hover:text-rose-800 underline font-semibold"

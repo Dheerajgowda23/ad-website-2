@@ -63,7 +63,9 @@ Stop everything with `scripts\local\stop.ps1`. Logs are in `%USERPROFILE%\ada-lo
 
 - UI change: `npm run build -w @ada/web-public` / `npm run build -w @ada/web-internal`, then stop + start.
 - Database change: add a folder under `apps\api\prisma\migrations\`, then re-run `setup.ps1`.
-- Live-reload while coding: `npm run dev:public` (:5173) and `npm run dev:internal` (:5174) with the zones running.
+- Live-reload while coding: run `stop.ps1`, start PostgreSQL only (`. scripts\local\common.ps1; Start-Pg`), then in four terminals
+  `npm run dev:api:public`, `npm run dev:api:internal`, `npm run dev:public` (:5173) and `npm run dev:internal` (:5174).
+  (`start.ps1` points the zones at ports 4000/4001, so the Vite pages on 5173/5174 would be refused.)
 
 ### Tests
 
@@ -96,6 +98,7 @@ The office PC has no internet, so you prepare everything on a PC that does.
    - the PostgreSQL 16 binaries zip.
 
    `node_modules` contains Windows-specific database engine files, so prepare it on Windows x64, same as the office PC.
+   **Not yet rehearsed:** copying a prepared folder to a second PC. Try it once on another PC before the real install.
 
 ### 2. Install on the office PC
 
@@ -116,7 +119,12 @@ The office PC has no internet, so you prepare everything on a PC that does.
    . scripts\local\common.ps1; npm.cmd run create-admin -w @ada/api -- firstname.lastname@ada.gov.in "Full Name" EMP123
    ```
    That person signs in at the staff portal; the portal shows a QR code to set up their authenticator app on first sign-in.
-   All other staff are then created in **Staff & Access**.
+   All other staff are then created in **Staff & Access** (choose lab "ADA" for ADA employees).
+
+> **Known limit of a clean install (rehearsed 4 Dec 2026):** sign-in, staff creation, referral codes, the receipt
+> register, student submission, status check and HR screening all work. **Assigning an application to a
+> directorate does not**, because a clean database has no directorates and there is no screen yet to add them.
+> They must be loaded from Appendix 'A' (directorate names and UG/PG seats) before the first committee round.
 
 ### 3. Production `.env` changes
 
@@ -153,6 +161,8 @@ Admin PowerShell:
 ```powershell
 schtasks /create /tn "ADA Portal" /sc onstart /ru SYSTEM /rl HIGHEST /tr "powershell -ExecutionPolicy Bypass -File C:\ada-portal\scripts\local\start.ps1"
 ```
+
+Not yet rehearsed: reboot the PC once and confirm both URLs open before relying on it.
 
 ### 6. Backups (daily)
 

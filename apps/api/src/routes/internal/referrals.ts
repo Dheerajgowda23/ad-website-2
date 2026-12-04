@@ -89,6 +89,27 @@ export const referralsRouter = (deps: AppDeps): Router => {
     }
   });
 
+  router.post('/receipts/:codeId/revoke', requirePermission(deps, 'receipt:register'), async (req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      const parsed = revokeReferralSchema.parse(req.body ?? {});
+      res.json(
+        await revokeReferralCode(
+          { prisma: deps.prisma },
+          {
+            userId: String(res.locals.userId ?? ''),
+            codeId: String(req.params.codeId ?? ''),
+            reason: parsed.reason ?? 'Revoked from receipt register',
+            ip: req.ip ?? null,
+            postalOnly: true,
+          },
+        ),
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // List sponsor's own referrals
   router.get('/my', requirePermission(deps, 'referral:read:own'), async (_req, res, next) => {
     try {

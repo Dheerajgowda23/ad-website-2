@@ -265,6 +265,8 @@ export const revokeReferralCode = async (
     codeId: string;
     reason?: string;
     ip: string | null;
+    /** Receipt-register route: only POSTAL codes may be revoked through it. */
+    postalOnly?: boolean;
   },
 ) => {
   const user = await deps.prisma.user.findUnique({ where: { id: input.userId } });
@@ -277,7 +279,11 @@ export const revokeReferralCode = async (
 
   if (!referral) throw notFound('REFERRAL_NOT_FOUND', 'Referral code not found');
 
-  if (referral.sponsor.userId !== user.id && user.role !== 'ADMIN_HR') {
+  if (input.postalOnly && referral.entryChannel !== 'POSTAL') {
+    throw forbidden('NOT_A_RECEIPT_CODE', 'Only receipt-register codes can be revoked here');
+  }
+
+  if (!input.postalOnly && referral.sponsor.userId !== user.id && user.role !== 'ADMIN_HR') {
     throw forbidden('FORBIDDEN', 'You can only revoke your own referral codes');
   }
 

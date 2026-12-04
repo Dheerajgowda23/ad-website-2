@@ -79,7 +79,7 @@ export const ReceiptRegister = () => {
 
   const revoke = useMutation({
     mutationFn: (codeId: string) =>
-      api(`/api/staff/referrals/${codeId}/revoke`, {
+      api(`/api/staff/referrals/receipts/${codeId}/revoke`, {
         method: 'POST',
         body: JSON.stringify({ reason: 'Revoked from receipt register' }),
       }),
