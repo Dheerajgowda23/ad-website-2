@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { STATUS_LABELS, type ApplicationStatus, type Level } from '@ada/shared';
@@ -175,9 +175,18 @@ export const ApplicationPage = () => {
     if (query.error instanceof ApiError && query.error.status === 401) navigate('/login', { replace: true });
   }, [query.error, navigate]);
 
+  // Reload the form only when the record itself changes (status or revision),
+  // not on every re-fetch: a save or an upload must not wipe what is typed on
+  // other steps or untick the declaration.
+  const loadedKey = useRef('');
   useEffect(() => {
-    if (app && (!form || !editing)) setForm(formFrom(app));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!app) return;
+    const key = `${app.id}:${app.status}:${app.revision}`;
+    if (key !== loadedKey.current) {
+      loadedKey.current = key;
+      setForm(formFrom(app));
+      setEditing(false);
+    }
   }, [app]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['application'] });

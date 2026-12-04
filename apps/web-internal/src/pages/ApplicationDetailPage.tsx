@@ -501,7 +501,15 @@ export const ApplicationDetailPage = () => {
                 ['Reporting date', p.offer ? formatDate(p.offer.reportingDate) : null],
                 ['Security pass', p.joining?.passNo],
                 ['Certificate', p.certificate?.serialNo],
-                ['Reason recorded', a.rejectionReasonCode ?? p.cancellationReason],
+                // Only while it applies: an old correction note must not linger after resubmission.
+                [
+                  status === 'RETURNED_FOR_CORRECTION' ? 'Correction requested' : 'Reason recorded',
+                  ['RETURNED_FOR_CORRECTION', 'REJECTED_ELIGIBILITY', 'REJECTED'].includes(status)
+                    ? a.rejectionReasonCode
+                    : status === 'CANCELLED'
+                      ? p.cancellationReason
+                      : null,
+                ],
               ].filter(([, v]) => v !== null && v !== undefined && v !== '' && v !== '—') as [string, ReactNode][]}
             />
           </section>

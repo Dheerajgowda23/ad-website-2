@@ -100,10 +100,10 @@ export const ReferralsPage = () => {
             {list.data?.referrals.length === 0 && <EmptyRow colSpan={7}>You have not referred anyone yet.</EmptyRow>}
             {list.data?.referrals.map((r) => (
               <tr key={r.id}>
-                <td className="mono">{r.codePrefix}-····-····</td>
+                <td className="mono whitespace-nowrap">{r.codePrefix}-····-····</td>
                 <td>{r.level}</td>
-                <td className="num">{formatDate(r.createdAt)}</td>
-                <td className="num">{formatDate(r.expiresAt)}</td>
+                <td className="num whitespace-nowrap">{formatDate(r.createdAt)}</td>
+                <td className="num whitespace-nowrap">{formatDate(r.expiresAt)}</td>
                 <td>
                   <Badge tone={CODE_STATE[r.state]?.tone ?? 'neutral'}>{CODE_STATE[r.state]?.label ?? r.state}</Badge>
                   {r.boundStudentEmail && <span className="block text-xs text-muted">{r.boundStudentEmail}</span>}
@@ -119,7 +119,7 @@ export const ReferralsPage = () => {
                   )}
                 </td>
                 <td className="text-right">
-                  {r.isRevocable && (
+                  {r.isRevocable && (r.state === 'ACTIVE' || r.state === 'BOUND') && (
                     <button type="button" className="btn-danger btn-sm" onClick={() => setRevoking(r)}>
                       Revoke
                     </button>
@@ -158,7 +158,7 @@ export const ReferralsPage = () => {
               <p>Give this code to the student. It is shown only now.</p>
               <p className="mono rounded-md border border-ada/30 bg-ada-tint px-4 py-3 text-center text-xl font-semibold tracking-wider select-all">{issued.code}</p>
               <p className="text-muted">
-                The student enters it at the public portal under “Redeem code and apply”. It expires on {formatDate(issued.expiresAt)}.
+                The student enters it on the ADA internship website under “Redeem &amp; Apply”. It expires on {formatDate(issued.expiresAt)}.
               </p>
             </div>
           ) : (

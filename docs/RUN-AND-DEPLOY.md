@@ -157,7 +157,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `POSTGRES_PASSWORD`, `PORTAL_PUBLIC_DB_PASSWORD`, `PORTAL_INTERNAL_DB_PASSWORD` | new random values, and put the same values into the three `..._DATABASE_URL` lines |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` (+ user/password if needed) | ADA's mail relay — **required**: without it nobody can receive sign-in codes |
 | `COOKIE_SECURE` | `false` while served over plain `http://`; remove once HTTPS is in front |
-| `PUBLIC_HOST_ORIGIN` / `INTERNAL_HOST_ORIGIN` | the addresses people type, e.g. `http://ada-portal:4000` and `http://ada-portal:4001` |
+| `PUBLIC_HOST_ORIGIN` | the address **students use on the internet**, e.g. `https://internship.ada.gov.in`. It is printed in every certificate's QR code, so it must be reachable from outside ADA |
+| `INTERNAL_HOST_ORIGIN` | the address staff type on the intranet, e.g. `http://ada-portal:4001` |
 | `FILE_STORAGE_DIR` | e.g. `C:\ada-local\files` |
 
 ### 4. Network
@@ -167,6 +168,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
   New-NetFirewallRule -DisplayName 'ADA Portal staff' -Direction Inbound -Protocol TCP -LocalPort 4001 -Action Allow -Profile Domain,Private
   ```
 - The public zone (4000) is for students. Whether and how it is exposed outside ADA (DMZ, reverse proxy with HTTPS) is a decision for ADA IT/security. Never expose port 4001 or 5433 to the internet.
+- If an HTTPS reverse proxy is used, run it **on the same machine** as the portal. The portal trusts forwarded addresses only from the local machine; a proxy elsewhere makes every user appear to come from the proxy's address, which merges everyone into one sign-in rate limit and hides real addresses in the audit trail. (A developer can change `trust proxy` in `apps/api/src/app.ts` to the proxy's address if it must be separate.)
+- Sign-in limits: 5 email codes per mailbox per 10 minutes, generous per-network limits, and 5 authenticator tries per sign-in attempt. They are kept in memory and reset when the portal restarts.
 
 ### 5. Start automatically when the PC boots
 
