@@ -1,77 +1,64 @@
-import { Navbar } from './Navbar.js';
+import { PublicShell } from './ui.js';
 
 const QA: { q: string; a: string }[] = [
   {
-    q: 'How do I apply? There is no public Apply button.',
-    a: 'Correct — there is no open application form. Entry is solely through redeeming a valid one-time referral code issued by an active ADA or DRDO employee via the internal portal. You then redeem that code using your email address.',
+    q: 'How do I apply?',
+    a: 'There is no open registration. You need a code: either an ADA employee refers you, or your Principal/HOD sends a recommendation letter to the Director (Admin & HR), ADA, and ADA emails you a code once it is received. With the code you fill in the online form.',
   },
   {
-    q: 'Is there a stipend, fee, or commercial industrial training placement?',
-    a: 'No. ADA does not disburse stipends, does not levy fees, and does not conduct industrial training placements. It is academic project work and research internship training under an authorized ADA scientist guide.',
+    q: 'I lost my code. What can I do?',
+    a: 'Ask the person who gave it to you. An ADA employee can cancel it and issue a new one; for a code sent after your college letter, contact Admin & HR.',
   },
   {
-    q: 'Who is eligible to participate?',
-    a: 'UG: BE/B.Tech students after their 4th or 6th semester, for 12 to 20 weeks. PG: ME/M.Tech students in their 3rd or 4th semester, for 6 to 12 months. Seats are strictly limited to 50 UG and 25 PG concurrent seats.',
+    q: 'How do I come back to my application later?',
+    a: 'Open the application page and enter the same code and the same email address. A new one-time code is sent to that email each time.',
   },
   {
-    q: 'Do colleges have dedicated portal accounts or logins?',
-    a: 'No. There are no institutional accounts. Your college issues the signed and stamped recommendation letter (Annexure-II) on physical letterhead, which you scan and upload for ADA HR verification.',
+    q: 'Who is eligible?',
+    a: 'Indian citizens studying B.E./B.Tech (after the 4th or 6th semester, for 12 to 20 weeks) or M.E./M.Tech (3rd or 4th semester, for 6 to 12 months). ADA hosts up to 50 undergraduate and 25 postgraduate trainees at any time.',
   },
   {
-    q: 'Can I edit my application dossier after submission?',
-    a: 'Yes, while the status is SUBMITTED or returned for correction. Every edit creates an immutable revision. Once Admin & HR opens the packet for formal screening, editing is temporarily locked.',
+    q: 'Is there a stipend or a fee?',
+    a: 'Neither. ADA pays no stipend and charges no fee. Accommodation, food and travel are your own arrangement.',
   },
   {
-    q: 'What verification documents are mandatory?',
-    a: 'The physical signed and stamped college recommendation letter is mandatory. At reporting time, an original Police Clearance Certificate (PCC) and Government-issued photo ID are required for facility badge issuance.',
+    q: 'Which documents do I need?',
+    a: 'To apply: a scan of the recommendation letter on college letterhead, signed and sealed by the Principal/HOD. To report: a police clearance certificate, a valid photo ID, and the undertaking countersigned by your Principal/HOD.',
   },
   {
-    q: 'How do I check my ongoing application status?',
-    a: 'Use the Status Check utility with your official application number (e.g. ADA/INT/R/2026/0001) and registered date of birth.',
+    q: 'Can I change my application after submitting it?',
+    a: 'Yes, until Admin & HR starts screening it. Your name, date of birth and Aadhaar digits cannot be changed after submission. If Admin & HR returns the application to you, you can correct it and submit again.',
   },
   {
-    q: 'How is candidate identity and Aadhaar data secured?',
-    a: 'Aadhaar numbers are never stored in full. Only the last 4 digits and an HMAC-SHA256 hash are kept for deduplication. Numbers are masked across all administrative screens and generated PDF passes.',
+    q: 'How do I check my status?',
+    a: 'Use Track an application with your application number (for example ADA/INT/R/2026/0001) and date of birth, or sign in to see full details.',
   },
   {
-    q: 'How is completion certification authenticated?',
-    a: 'Every issued certificate carries an encrypted serial identifier and a cryptographic QR code. Anyone can verify its legitimacy publicly via the Verify Certificate page.',
+    q: 'What happens to my Aadhaar number?',
+    a: 'Only the last four digits are stored, and they are masked on every screen and document.',
+  },
+  {
+    q: 'How can someone check my certificate?',
+    a: 'Each certificate has a serial number and a QR code. Anyone can confirm it on the Verify a certificate page. A duplicate certificate is not issued.',
   },
 ];
 
 export const FaqPage = () => (
-  <div className="min-h-screen blueprint-bg text-slate-800 flex flex-col font-sans">
-    <Navbar />
-
-    <main className="mx-auto max-w-4xl flex-1 px-6 py-12 w-full">
-      <span className="text-[10px] font-mono font-bold uppercase tracking-[0.25em] text-blue-700 block mb-1">
-        // PROTOCOL QUESTIONS
-      </span>
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-        Frequently Asked Questions
-      </h1>
-      <p className="mt-2 text-sm text-slate-600 max-w-2xl leading-relaxed">
-        Key regulatory and policy answers regarding undergraduate and postgraduate project-work training
-        at Aeronautical Development Agency (ADA), Bengaluru.
-      </p>
-
-      <div className="mt-8 space-y-3.5">
-        {QA.map((item) => (
-          <details key={item.q} className="group rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <summary className="cursor-pointer text-sm font-bold text-slate-900 group-open:text-blue-600 transition-colors list-none flex justify-between items-center">
-              <span>{item.q}</span>
-              <span className="text-blue-600 font-mono text-base font-bold ml-4 group-open:rotate-45 transition-transform">+</span>
-            </summary>
-            <p className="mt-3 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-              {item.a}
-            </p>
-          </details>
-        ))}
-      </div>
-    </main>
-
-    <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-      Aeronautical Development Agency · P.B. No. 1718, Vimanapura Post, Bengaluru 560017
-    </footer>
-  </div>
+  <PublicShell width="max-w-3xl">
+    <h1 className="text-3xl font-bold tracking-tight">Questions and answers</h1>
+    <p className="mt-2 text-[15px] text-ink-soft">About project work and summer training at the Aeronautical Development Agency, Bengaluru.</p>
+    <div className="mt-8 space-y-3">
+      {QA.map((item) => (
+        <details key={item.q} className="group card">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold">
+            {item.q}
+            <span aria-hidden="true" className="text-xl leading-none text-ada transition-transform group-open:rotate-45">
+              +
+            </span>
+          </summary>
+          <p className="border-t border-rule-soft px-5 py-4 text-[15px] leading-relaxed text-ink-soft">{item.a}</p>
+        </details>
+      ))}
+    </div>
+  </PublicShell>
 );

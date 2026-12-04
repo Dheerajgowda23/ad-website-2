@@ -1,14 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import type { Level } from '@ada/shared';
+import { STATUS_LABELS, type ApplicationStatus, type Level } from '@ada/shared';
 import { api, ApiError } from './api.js';
-import { Navbar } from './Navbar.js';
+import { Dialog, ErrorNote, Facts, Field, PublicShell, RouteBar, StatusBadge, formatDate } from './ui.js';
 
-interface DetailedApplicationView {
+interface StudentApplication {
   id: string;
   applicationNo: string | null;
-  status: string;
+  status: ApplicationStatus;
+  staffNote: string | null;
+  entryChannel: 'REFERRED' | 'POSTAL' | 'OPEN';
   level: Level;
   intakeYear: number;
   lab: { code: string; name: string };
@@ -32,1155 +34,695 @@ interface DetailedApplicationView {
     aadhaarLast4: string | null;
     aadhaarMasked: string;
   };
-  academic: {
-    discipline: string | null;
-    branchCode: string | null;
-    degree: string | null;
-    semester: string | null;
-    yearOfStudy: string | null;
-    cgpa: number | null;
-  };
-  project: {
-    durationWeeks: number | null;
-    startDate: string | null;
-    endDate: string | null;
-    topic: string | null;
-    synopsis: string | null;
-    employeeChildFlag: boolean;
-  };
-  documents: {
-    id: string;
-    kind: string;
-    version: number;
-    sha256: string;
-    verifiedBy: string | null;
-    verifiedAt: string | null;
-    uploadedAt: string;
-  }[];
-  offer: {
-    id: string;
-    issuedAt: string;
-    reportingDate: string | null;
-    acceptedAt: string | null;
-    declinedAt: string | null;
-  } | null;
-  certificate: {
-    serialNo: string;
-    issuedAt: string;
-  } | null;
-  revisions: {
-    revisionNo: number;
-    changedFields: string[];
-    sha256: string;
-    submittedAt: string;
-  }[];
+  academic: { discipline: string | null; branchCode: string | null; degree: string | null; semester: string | null; yearOfStudy: string | null; cgpa: number | null };
+  project: { durationWeeks: number | null; startDate: string | null; endDate: string | null; topic: string | null; synopsis: string | null; employeeChildFlag: boolean };
+  documents: { id: string; kind: string; version: number; verifiedAt: string | null; uploadedAt: string }[];
+  offer: { reportingDate: string | null; acceptedAt: string | null; declinedAt: string | null } | null;
+  certificate: { serialNo: string; issuedAt: string } | null;
+  revisions: { revisionNo: number; changedFields: string[]; submittedAt: string }[];
   revision: number;
   submittedAt?: string | null;
   editable: boolean;
-  locked: boolean;
   lockNotice: string | null;
 }
 
-const STAGES = [
-  { key: 'INVITED', label: '1. Invited' },
-  { key: 'IN_PROGRESS', label: '2. Form Open' },
-  { key: 'SUBMITTED', label: '3. Submitted' },
-  { key: 'HR_SCREENING', label: '4. HR Scrutiny' },
-  { key: 'COMMITTEE_REVIEW', label: '5. Committee' },
-  { key: 'DIRECTOR_DECISION', label: '6. Director' },
-  { key: 'OFFER_ISSUED', label: '7. Offer' },
-  { key: 'IN_TRAINING', label: '8. In Training' },
-  { key: 'CERTIFICATE_ISSUED', label: '9. Completed' },
-];
-
-// Date helpers work in UTC so a date picked in IST never lands one day early.
-const isoDay = (d: Date) =>
-  new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/* Dates are plain calendar days (YYYY-MM-DD), handled in UTC so IST never shifts them. */
+const isoToday = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 const addDays = (iso: string, days: number) => {
   if (!iso) return '';
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-const defaultStart = addDays(isoDay(new Date()), 30);
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const UPLOAD_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
+
+const STEPS = [
+  { key: 'personal', label: 'Personal details' },
+  { key: 'academic', label: 'College and course' },
+  { key: 'project', label: 'Project' },
+  { key: 'docs', label: 'Documents' },
+  { key: 'review', label: 'Review and submit' },
+] as const;
+type StepKey = (typeof STEPS)[number]['key'];
+
+const DOCS_BEFORE_SUBMIT = [
+  { kind: 'COLLEGE_LETTER', label: 'College recommendation letter', detail: 'On college letterhead, signed and sealed by the Principal/HOD.', required: true },
+  { kind: 'PHOTO', label: 'Passport-size photograph', detail: 'Recent, plain background.', required: false },
+  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal. Also required at reporting.', required: false },
+];
+const DOCS_FOR_REPORTING = [
+  { kind: 'POLICE_CLEARANCE', label: 'Police Clearance Certificate', detail: 'From the police of your place of residence, stating period of stay and address.', required: true },
+  { kind: 'ID_PROOF', label: 'Photo ID', detail: 'A valid government photo ID.', required: true },
+  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal.', required: true },
+];
+
+type Form = {
+  fullName: string; dob: string; fatherName: string; gender: string; nationality: string; aadhaarLast4: string; phone: string; altPhone: string;
+  permanentAddress: string; localAddress: string; collegeName: string; universityName: string; rollNumber: string; collegeAddress: string; category: string;
+  discipline: string; branchCode: string; degree: string; semester: string; yearOfStudy: string; cgpa: number | '';
+  durationWeeks: number | ''; startDate: string; endDate: string; topic: string; synopsis: string; employeeChildFlag: boolean; declarationSigned: boolean;
+};
+
+const formFrom = (app: StudentApplication): Form => {
+  const weeks = app.project.durationWeeks ?? (app.level === 'UG' ? 16 : 26);
+  const start = app.project.startDate ?? addDays(isoToday(), 30);
+  return {
+    fullName: app.student.fullName ?? '',
+    dob: app.student.dob ?? '',
+    fatherName: app.student.fatherName ?? '',
+    gender: app.student.gender ?? '',
+    nationality: app.student.nationality ?? 'Indian',
+    aadhaarLast4: app.student.aadhaarLast4 ?? '',
+    phone: app.student.phone ?? '',
+    altPhone: app.student.altPhone ?? '',
+    permanentAddress: app.student.permanentAddress ?? '',
+    localAddress: app.student.localAddress ?? '',
+    collegeName: app.student.collegeName ?? '',
+    universityName: app.student.universityName ?? '',
+    rollNumber: app.student.rollNumber ?? '',
+    collegeAddress: app.student.collegeAddress ?? '',
+    category: app.student.category ?? '',
+    discipline: app.academic.discipline ?? '',
+    branchCode: app.academic.branchCode ?? '',
+    degree: app.academic.degree ?? (app.level === 'UG' ? 'B.E.' : 'M.Tech'),
+    semester: app.academic.semester ?? '',
+    yearOfStudy: app.academic.yearOfStudy ?? '',
+    cgpa: app.academic.cgpa ?? '',
+    durationWeeks: weeks,
+    startDate: start,
+    endDate: app.project.endDate ?? addDays(start, weeks * 7),
+    topic: app.project.topic ?? '',
+    synopsis: app.project.synopsis ?? '',
+    employeeChildFlag: app.project.employeeChildFlag ?? false,
+    declarationSigned: false,
+  };
+};
+
+/** Empty strings become nulls so a half-filled step still saves as a draft. */
+const draftBody = (f: Form) => ({
+  ...f,
+  gender: f.gender || null,
+  category: f.category || null,
+  dob: f.dob || null,
+  aadhaarLast4: f.aadhaarLast4 || null,
+  phone: f.phone || null,
+  altPhone: f.altPhone || null,
+  startDate: f.startDate || null,
+  endDate: f.endDate || null,
+  cgpa: f.cgpa === '' ? undefined : f.cgpa,
+  durationWeeks: f.durationWeeks === '' ? undefined : f.durationWeeks,
+});
+
+const words = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
+
+/* ---- Status panel: what the student should know and do now ---------- */
+
+const Panel = ({ tone, title, children, actions }: { tone: 'info' | 'good' | 'warn' | 'bad'; title: string; children?: ReactNode; actions?: ReactNode }) => {
+  const style = {
+    info: 'border-ada/25 bg-ada-tint/60',
+    good: 'border-emerald-300 bg-emerald-50',
+    warn: 'border-amber-300 bg-amber-50',
+    bad: 'border-red-200 bg-red-50',
+  }[tone];
+  return (
+    <section className={`rounded-lg border px-5 py-4 ${style}`} aria-live="polite">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {children && <div className="mt-1.5 space-y-2 text-sm leading-relaxed text-ink-soft">{children}</div>}
+      {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
+    </section>
+  );
+};
 
 export const ApplicationPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [step, setStep] = useState<StepKey>('personal');
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<Form | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<'decline' | 'withdraw' | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'personal' | 'academic' | 'project' | 'docs' | 'review'>('personal');
-  const [isEditing, setIsEditing] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
-
-  // Form states
-  const [formData, setFormData] = useState({
-    fullName: '',
-    dob: '',
-    fatherName: '',
-    gender: 'Male',
-    nationality: 'Indian',
-    aadhaarLast4: '',
-    phone: '',
-    altPhone: '',
-    permanentAddress: '',
-    localAddress: '',
-    collegeName: '',
-    universityName: '',
-    rollNumber: '',
-    collegeAddress: '',
-    category: 'GENERAL',
-    discipline: '',
-    branchCode: '',
-    degree: 'B.Tech',
-    semester: '6th',
-    yearOfStudy: '3rd Year',
-    cgpa: 8.0,
-    durationWeeks: 16,
-    startDate: defaultStart,
-    endDate: addDays(defaultStart, 16 * 7),
-    topic: '',
-    synopsis: '',
-    employeeChildFlag: false,
-    declarationSigned: false,
-  });
-
-  const appQuery = useQuery<{ application: DetailedApplicationView }>({
-    queryKey: ['application'],
-    queryFn: () => api<{ application: DetailedApplicationView }>('/api/public/application'),
-  });
-
-  const app = appQuery.data?.application;
+  const query = useQuery<{ application: StudentApplication }>({ queryKey: ['application'], queryFn: () => api('/api/public/application') });
+  const app = query.data?.application;
 
   useEffect(() => {
-    if (appQuery.error instanceof ApiError && appQuery.error.status === 401) {
-      navigate('/login', { replace: true });
-    }
-  }, [appQuery.error, navigate]);
+    if (query.error instanceof ApiError && query.error.status === 401) navigate('/login', { replace: true });
+  }, [query.error, navigate]);
 
   useEffect(() => {
-    if (app) {
-      setFormData({
-        fullName: app.student.fullName ?? '',
-        dob: app.student.dob ?? '',
-        fatherName: app.student.fatherName ?? '',
-        gender: app.student.gender ?? 'Male',
-        nationality: app.student.nationality ?? 'Indian',
-        aadhaarLast4: app.student.aadhaarLast4 ?? '',
-        phone: app.student.phone ?? '',
-        altPhone: app.student.altPhone ?? '',
-        permanentAddress: app.student.permanentAddress ?? '',
-        localAddress: app.student.localAddress ?? '',
-        collegeName: app.student.collegeName ?? '',
-        universityName: app.student.universityName ?? '',
-        rollNumber: app.student.rollNumber ?? '',
-        collegeAddress: app.student.collegeAddress ?? '',
-        category: app.student.category ?? 'GENERAL',
-        discipline: app.academic.discipline ?? '',
-        branchCode: app.academic.branchCode ?? '',
-        degree: app.academic.degree ?? (app.level === 'UG' ? 'B.Tech' : 'M.Tech'),
-        semester: app.academic.semester ?? '6th',
-        yearOfStudy: app.academic.yearOfStudy ?? '3rd Year',
-        cgpa: app.academic.cgpa ?? 8.0,
-        durationWeeks: app.project.durationWeeks ?? (app.level === 'UG' ? 16 : 30),
-        startDate: app.project.startDate ?? '2026-06-01',
-        endDate: app.project.endDate ?? '2026-09-20',
-        topic: app.project.topic ?? '',
-        synopsis: app.project.synopsis ?? '',
-        employeeChildFlag: app.project.employeeChildFlag ?? false,
-        declarationSigned: app.status !== 'IN_PROGRESS',
-      });
-    }
+    if (app && (!form || !editing)) setForm(formFrom(app));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app]);
 
-  // Mutations
-  // Empty strings are not valid phone/dob/aadhaar values for the draft schema,
-  // so a half-filled step is saved as nulls instead of failing validation.
-  const draftPayload = (data: typeof formData) => ({
-    ...data,
-    dob: data.dob || null,
-    aadhaarLast4: data.aadhaarLast4 || null,
-    phone: data.phone || null,
-    altPhone: data.altPhone || null,
-    startDate: data.startDate || null,
-    endDate: data.endDate || null,
-  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['application'] });
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 
-  const saveDraftMutation = useMutation({
-    mutationFn: (data: typeof formData) =>
-      api('/api/public/application/draft', {
-        method: 'PUT',
-        body: JSON.stringify(draftPayload(data)),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-      setSaveNotice('Draft saved');
-    },
-    onError: (err: any) => setFormError(err.message),
-  });
+  const saveDraft = useMutation({ mutationFn: (f: Form) => api('/api/public/application/draft', { method: 'PUT', body: JSON.stringify(draftBody(f)) }), onSuccess: () => { setSaved('Saved'); refresh(); }, onError: fail });
+  const submit = useMutation({ mutationFn: (f: Form) => api('/api/public/application/submit', { method: 'POST', body: JSON.stringify({ ...f, altPhone: f.altPhone || null }) }), onSuccess: () => { setEditing(false); setError(null); refresh(); window.scrollTo(0, 0); }, onError: fail });
+  const saveEdit = useMutation({ mutationFn: (f: Form) => api('/api/public/application', { method: 'PATCH', body: JSON.stringify({ ...draftBody(f), revision: app?.revision }) }), onSuccess: () => { setEditing(false); setError(null); refresh(); window.scrollTo(0, 0); }, onError: fail });
+  const respond = useMutation({ mutationFn: (response: 'ACCEPT' | 'DECLINE') => api('/api/public/application/offer/respond', { method: 'POST', body: JSON.stringify({ response }) }), onSuccess: () => { setConfirm(null); refresh(); }, onError: fail });
+  const withdraw = useMutation({ mutationFn: () => api('/api/public/application/withdraw', { method: 'POST' }), onSuccess: () => { setConfirm(null); refresh(); }, onError: fail });
+  const upload = useMutation({ mutationFn: (doc: Record<string, unknown>) => api('/api/public/application/documents', { method: 'POST', body: JSON.stringify(doc) }), onSuccess: () => { setSaved('Document uploaded'); refresh(); }, onError: fail });
+  const signOut = useMutation({ mutationFn: () => api('/api/public/auth/logout', { method: 'POST' }), onSettled: () => { queryClient.clear(); navigate('/login', { replace: true }); } });
 
-  const submitMutation = useMutation({
-    mutationFn: (data: any) =>
-      api('/api/public/application/submit', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    onSuccess: () => {
-      setIsEditing(false);
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-    },
-    onError: (err: any) => setFormError(err.message),
-  });
-
-  const editMutation = useMutation({
-    mutationFn: (data: any) =>
-      api('/api/public/application', {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      }),
-    onSuccess: () => {
-      setIsEditing(false);
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-      alert('Application revision saved successfully');
-    },
-    onError: (err: any) => setFormError(err.message),
-  });
-
-  const respondOfferMutation = useMutation({
-    mutationFn: (response: 'ACCEPT' | 'DECLINE') =>
-      api('/api/public/application/offer/respond', {
-        method: 'POST',
-        body: JSON.stringify({ response }),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-    },
-  });
-
-  const uploadDocMutation = useMutation({
-    mutationFn: (doc: any) =>
-      api('/api/public/application/documents', {
-        method: 'POST',
-        body: JSON.stringify(doc),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-      alert('Document uploaded successfully');
-    },
-    onError: (err: any) => setFormError(err.message),
-  });
-
-  const signOutMutation = useMutation({
-    mutationFn: () => api('/api/public/auth/logout', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.clear();
-      navigate('/login', { replace: true });
-    },
-  });
-
-  const withdrawMutation = useMutation({
-    mutationFn: () => api('/api/public/application/withdraw', { method: 'POST' }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['application'] });
-      alert('Your application has been withdrawn.');
-    },
-    onError: (err: any) => setFormError(err.message),
-  });
-
-  const handleFileUpload = (kind: string, file: File) => {
+  const uploadFile = (kind: string, file: File) => {
+    setError(null);
+    if (file.size > MAX_UPLOAD_BYTES) return setError(`${file.name} is larger than 10 MB. Scan at a lower resolution and try again.`);
+    if (!UPLOAD_TYPES.includes(file.type)) return setError(`${file.name} must be a PDF, PNG or JPG file.`);
     const reader = new FileReader();
-    reader.onload = () => {
-      const base64 = (reader.result as string).split(',')[1];
-      uploadDocMutation.mutate({
-        kind,
-        fileName: file.name,
-        mime: file.type || 'application/pdf',
-        size: file.size,
-        contentBase64: base64,
-      });
-    };
+    reader.onload = () => upload.mutate({ kind, fileName: file.name, mime: file.type, size: file.size, contentBase64: String(reader.result).split(',')[1] });
+    reader.onerror = () => setError('The file could not be read. Try again.');
     reader.readAsDataURL(file);
   };
 
-  const wordCount = formData.synopsis.trim() ? formData.synopsis.trim().split(/\s+/).length : 0;
-
-  // Step navigation: every move forward saves the packet first, so no screen
-  // silently loses what was typed on it.
-  const steps = ['personal', 'academic', 'project', 'docs', 'review'] as const;
-  const stepIndex = steps.indexOf(activeTab);
-
-  const goToStep = (index: number) => {
-    setFormError(null);
-    setSaveNotice(null);
-    setActiveTab(steps[Math.max(0, Math.min(steps.length - 1, index))] ?? 'personal');
-  };
-
-  const saveAndNext = async () => {
-    try {
-      await saveDraftMutation.mutateAsync(formData);
-      goToStep(stepIndex + 1);
-    } catch {
-      // Save failed; formError is already populated by the mutation.
-    }
-  };
-
-  // Dates: the end date follows the start date plus the chosen duration, and a
-  // start date less than 30 days away is not allowed.
-  const addWeeks = (iso: string, weeks: number) => addDays(iso, weeks * 7);
-  const todayIso = isoDay(new Date());
-  const earliestStartIso = addDays(todayIso, 30);
-  const dateRangeInvalid = Boolean(
-    formData.startDate && formData.endDate && formData.endDate <= formData.startDate,
-  );
-
-  if (appQuery.isLoading) {
+  if (query.isLoading || (app && !form)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <p className="text-sm text-slate-500">Loading your application...</p>
-      </div>
+      <PublicShell>
+        <p className="text-sm text-muted">Loading your application…</p>
+      </PublicShell>
+    );
+  }
+  if (!app || !form) {
+    return (
+      <PublicShell>
+        <ErrorNote>{query.error instanceof Error ? query.error.message : 'Your application could not be loaded.'}</ErrorNote>
+      </PublicShell>
     );
   }
 
-  if (!app) return null;
+  const status = app.status;
+  const formOpen = status === 'IN_PROGRESS' || status === 'RETURNED_FOR_CORRECTION' || editing;
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
+    setSaved(null);
+    setForm((f) => (f ? { ...f, [key]: value } : f));
+  };
+  // After submission the identity fields are fixed; the server ignores changes to them.
+  const identityLocked = status === 'SUBMITTED';
+  const lockHint = identityLocked ? 'Cannot be changed after submission. Contact Admin & HR if it is wrong.' : undefined;
+  const synopsisWords = words(form.synopsis);
+  const datesInvalid = Boolean(form.startDate && form.endDate && form.endDate <= form.startDate);
+  const hasLetter = app.documents.some((d) => d.kind === 'COLLEGE_LETTER');
+  const stepIndex = STEPS.findIndex((s) => s.key === step);
+  const goTo = (index: number) => {
+    setError(null);
+    setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, index))]!.key);
+    // Each step starts at its first field, not wherever the last one was scrolled to.
+    document.getElementById('form-steps')?.scrollIntoView({ block: 'start' });
+  };
+  const saveAndNext = () => saveDraft.mutate(form, { onSuccess: () => goTo(stepIndex + 1) });
+  const weeksRange = app.level === 'UG' ? { min: 12, max: 20, text: '12 to 20 weeks for undergraduates' } : { min: 24, max: 52, text: '6 to 12 months (24–52 weeks) for postgraduates' };
+  const canWithdraw = !['WITHDRAWN', 'CANCELLED', 'EXPIRED', 'REJECTED', 'REJECTED_ELIGIBILITY', 'NOT_RECOMMENDED', 'COMPLETED', 'CERTIFICATE_ISSUED'].includes(status);
+  const docRow = (doc: { kind: string; label: string; detail: string; required: boolean }) => {
+    const existing = app.documents.find((d) => d.kind === doc.kind);
+    return (
+      <li key={doc.kind} className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">
+            {doc.label} {doc.required ? <span className="text-red-700">(required)</span> : <span className="text-muted">(optional)</span>}
+          </p>
+          <p className="text-xs text-muted">{existing ? `Uploaded ${formatDate(existing.uploadedAt)}${existing.version > 1 ? ` (version ${existing.version})` : ''}${existing.verifiedAt ? ' · verified by ADA' : ''}` : doc.detail}</p>
+        </div>
+        <label className={existing ? 'btn-secondary btn-sm cursor-pointer' : 'btn btn-sm cursor-pointer'}>
+          {upload.isPending ? 'Uploading…' : existing ? 'Replace' : 'Upload'}
+          <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg" disabled={upload.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFile(doc.kind, f); e.target.value = ''; }} />
+        </label>
+      </li>
+    );
+  };
 
-  const showForm = app.status === 'IN_PROGRESS' || isEditing || app.status === 'RETURNED_FOR_CORRECTION';
+  /* -- Status panel ---------------------------------------------------- */
+  let panel: ReactNode = null;
+  switch (status) {
+    case 'IN_PROGRESS':
+      panel = <Panel tone="info" title="Complete your application">Fill in the five steps below and submit. Your work is saved each time you press Save and continue. You receive an application number when you submit.</Panel>;
+      break;
+    case 'SUBMITTED':
+      panel = <Panel tone="info" title="Application received">Admin &amp; HR will check it against the eligibility rules. You can still correct it until screening starts.</Panel>;
+      break;
+    case 'RETURNED_FOR_CORRECTION':
+      panel = (
+        <Panel tone="warn" title="Admin & HR has asked you to correct your application">
+          {app.staffNote && <p className="rounded-md border border-amber-200 bg-white px-3 py-2 text-ink">“{app.staffNote}”</p>}
+          <p>Make the changes below and submit again.</p>
+        </Panel>
+      );
+      break;
+    case 'HR_SCREENING':
+    case 'COMMITTEE_REVIEW':
+    case 'DIRECTOR_DECISION':
+      panel = <Panel tone="info" title={STATUS_LABELS[status]}>Your application is being considered. No action is needed from you. You will be emailed when there is a decision.</Panel>;
+      break;
+    case 'OFFER_ISSUED':
+      panel = (
+        <Panel
+          tone="good"
+          title="You have been offered a place"
+          actions={
+            <>
+              <button type="button" className="btn" disabled={respond.isPending} onClick={() => respond.mutate('ACCEPT')}>
+                Accept the offer
+              </button>
+              <a className="btn-secondary" href="/api/public/application/documents/offer-letter" target="_blank" rel="noreferrer">
+                Offer letter (PDF)
+              </a>
+              <button type="button" className="btn-danger" onClick={() => setConfirm('decline')}>
+                Decline
+              </button>
+            </>
+          }
+        >
+          <p>
+            Report to Admin (HR &amp; FMS), ADA, on <strong className="text-ink">{formatDate(app.offer?.reportingDate)}</strong>. If you do not report on that date your registration is cancelled; the date cannot be changed.
+          </p>
+        </Panel>
+      );
+      break;
+    case 'ACCEPTED':
+    case 'DOCUMENT_VERIFIED':
+    case 'SECURITY_PASS':
+      panel = (
+        <Panel tone="good" title={status === 'ACCEPTED' ? 'Offer accepted. Get ready to report' : 'Reporting in progress'} actions={<a className="btn-secondary" href="/api/public/application/documents/offer-letter" target="_blank" rel="noreferrer">Offer letter (PDF)</a>}>
+          <p>
+            Report on <strong className="text-ink">{formatDate(app.offer?.reportingDate)}</strong>, 9:00 am, and bring:
+          </p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            <li>Police Clearance Certificate from your place of residence, stating your period of stay and address. You cannot join without it.</li>
+            <li>A valid photo ID.</li>
+            <li>The signed undertaking, countersigned by your Principal/HOD with the college seal.</li>
+            <li>The originals of the documents you uploaded.</li>
+          </ul>
+          <p>Mobile phones, laptops and storage devices are not allowed inside ADA.</p>
+        </Panel>
+      );
+      break;
+    case 'IN_TRAINING':
+      panel = <Panel tone="good" title="Training in progress">Working hours are 9:00 am to 5:00 pm. 100% attendance is required for the certificate; if you cannot attend on a day, tell your guide by SMS or email.</Panel>;
+      break;
+    case 'COMPLETED':
+      panel = <Panel tone="good" title="Training completed">Your guide has given clearance. Admin &amp; HR will issue your certificate.</Panel>;
+      break;
+    case 'CERTIFICATE_ISSUED':
+      panel = app.certificate && (
+        <Panel
+          tone="good"
+          title="Your certificate has been issued"
+          actions={
+            <>
+              <a className="btn" href="/api/public/application/documents/certificate" target="_blank" rel="noreferrer">
+                Download certificate (PDF)
+              </a>
+              <button type="button" className="btn-secondary" onClick={() => navigate(`/verify?serial=${encodeURIComponent(app.certificate!.serialNo)}`)}>
+                Check it online
+              </button>
+            </>
+          }
+        >
+          <p>
+            Serial number <span className="mono text-ink">{app.certificate.serialNo}</span>, issued {formatDate(app.certificate.issuedAt)}. Anyone can verify it with this number. A duplicate cannot be issued, so keep it safe.
+          </p>
+        </Panel>
+      );
+      break;
+    case 'REJECTED_ELIGIBILITY':
+    case 'NOT_RECOMMENDED':
+    case 'REJECTED':
+      panel = (
+        <Panel tone="bad" title="Your application was not successful">
+          {app.staffNote && status !== 'NOT_RECOMMENDED' && <p className="rounded-md border border-red-200 bg-white px-3 py-2 text-ink">Reason given: “{app.staffNote}”</p>}
+          <p>Thank you for your interest in ADA. This application is now closed.</p>
+        </Panel>
+      );
+      break;
+    case 'WITHDRAWN':
+      panel = <Panel tone="bad" title="Application withdrawn">{app.offer?.declinedAt ? 'You declined the offer. ' : ''}This application is closed.</Panel>;
+      break;
+    case 'CANCELLED':
+      panel = <Panel tone="bad" title="Registration cancelled">{app.staffNote ? `Reason: ${app.staffNote}.` : 'This application is closed.'}</Panel>;
+      break;
+    default:
+      panel = null;
+  }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar />
-
-      <main className="mx-auto max-w-5xl flex-1 px-6 py-8 space-y-6">
-        {/* Top Header Card */}
-        <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <PublicShell>
+      <div className="space-y-6">
+        <header className="card card-pad">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-teal-600">
-                {app.applicationNo ?? 'Application Number Allocated On Submission'}
+              <p className="text-sm text-muted">
+                {app.applicationNo ? <span className="mono text-ink-soft">{app.applicationNo}</span> : 'Application number issued on submission'}
               </p>
-              <h1 className="mt-1 text-2xl font-bold text-navy-950">
-                {app.student.fullName || 'New Application'}
-              </h1>
-              <p className="mt-1 text-xs text-slate-500">
-                {app.level} Internship · {app.lab.name} ({app.lab.code}) · Intake Year {app.intakeYear} · Referred by {app.sponsorName ?? 'Employee'}
+              <h1 className="mt-1 text-2xl font-bold">{app.student.fullName || 'Your application'}</h1>
+              <p className="mt-1 text-sm text-muted">
+                {app.level === 'UG' ? 'Undergraduate' : 'Postgraduate'} internship · {app.intakeYear}
+                {app.sponsorName && app.entryChannel === 'REFERRED' && ` · referred by ${app.sponsorName}`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="chip border-teal-600/30 bg-teal-50 text-teal-700 font-bold px-3 py-1 text-xs">
-                {app.status}
-              </span>
-
-              {app.status !== 'IN_PROGRESS' && (
-                <a
-                  href="/api/public/application/documents/summary-pdf"
-                  download={`ADA-Application-${app.applicationNo || 'Summary'}.pdf`}
-                  className="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  Summary PDF
+              <StatusBadge status={status} />
+              {status !== 'IN_PROGRESS' && (
+                <a className="btn-secondary btn-sm" href="/api/public/application/documents/summary-pdf" target="_blank" rel="noreferrer">
+                  Application (PDF)
                 </a>
               )}
-
-              {!['WITHDRAWN', 'CANCELLED', 'CERTIFICATE_ISSUED'].includes(app.status) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (confirm('Are you sure you want to withdraw your application? This cannot be undone.')) {
-                      withdrawMutation.mutate();
-                    }
-                  }}
-                  className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
-                >
-                  Withdraw
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => signOutMutation.mutate()}
-                className="text-xs font-semibold text-slate-500 hover:text-rose-600 underline ml-2"
-              >
+              <button type="button" className="btn-ghost btn-sm" onClick={() => signOut.mutate()}>
                 Sign out
               </button>
             </div>
           </div>
-
-          {/* 9-Stage Visual Progress Tracker */}
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1 text-center">
-              {STAGES.map((s, idx) => {
-                const isPassed = app.status === s.key || STAGES.findIndex(st => st.key === app.status) >= idx;
-                const isCurrent = app.status === s.key;
-                return (
-                  <div
-                    key={s.key}
-                    className={`rounded p-1.5 text-[10px] font-medium border ${
-                      isCurrent
-                        ? 'border-teal-600 bg-teal-600 text-white font-bold'
-                        : isPassed
-                        ? 'border-teal-200 bg-teal-50 text-teal-800'
-                        : 'border-slate-200 bg-slate-50 text-slate-400'
-                    }`}
-                  >
-                    {s.label}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Alerts / Notices */}
-          {app.status === 'RETURNED_FOR_CORRECTION' && (
-            <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-              <p className="font-bold uppercase tracking-wider">Application Returned by Admin & HR for Correction</p>
-              <p className="mt-1">Please review the remarks, modify the required fields, and resubmit.</p>
+          {status !== 'IN_PROGRESS' && (
+            <div className="mt-6 border-t border-rule-soft pt-5">
+              <RouteBar status={status} />
             </div>
           )}
+        </header>
 
-          {app.lockNotice && (
-            <div className="mt-4 rounded-md border border-slate-200 bg-slate-100 p-3 text-xs text-slate-700 flex items-center justify-between">
-              <span>{app.lockNotice}</span>
-              <span className="font-bold text-slate-900 uppercase tracking-wider">Locked</span>
-            </div>
-          )}
+        {panel}
+        {error && <ErrorNote>{error}</ErrorNote>}
 
-          {/* Offer Banner */}
-          {app.status === 'OFFER_ISSUED' && app.offer && (
-            <div className="mt-4 rounded-lg border-2 border-emerald-500 bg-emerald-50 p-5 text-emerald-950">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-bold uppercase tracking-wide">Internship Training Offer Issued!</h3>
-                  <p className="mt-1 text-xs">
-                    Reporting Date:{' '}
-                    <strong>{app.offer.reportingDate ? new Date(app.offer.reportingDate).toLocaleDateString() : 'To be notified'}</strong>
-                  </p>
-                  <p className="text-[11px] text-emerald-800 mt-0.5">
-                    Please bring original Police Clearance Certificate (PCC) and College ID on reporting day.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href="/api/public/application/documents/offer-letter"
-                    download={`ADA-Offer-${app.applicationNo || 'Letter'}.pdf`}
-                    className="rounded-md border border-emerald-600 bg-white px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition"
-                  >
-                    Download Offer Letter (PDF)
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => respondOfferMutation.mutate('ACCEPT')}
-                    disabled={respondOfferMutation.isPending}
-                    className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition"
-                  >
-                    Accept Offer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => respondOfferMutation.mutate('DECLINE')}
-                    disabled={respondOfferMutation.isPending}
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                  >
-                    Decline
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Accepted Offer Details Banner */}
-          {app.offer && app.offer.acceptedAt && (
-            <div className="mt-4 rounded-lg border border-emerald-300 bg-emerald-50/70 p-4 text-emerald-950 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="font-bold text-xs uppercase tracking-wide text-emerald-800">Provisional Offer Formally Accepted</span>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Reporting Date: <strong>{app.offer.reportingDate ? new Date(app.offer.reportingDate).toLocaleDateString() : 'Scheduled'}</strong> · Please report to ADA Reception Desk with PCC and original credentials.
-                </p>
-              </div>
-              <a
-                href="/api/public/application/documents/offer-letter"
-                download={`ADA-Offer-${app.applicationNo || 'Letter'}.pdf`}
-                className="rounded-md border border-emerald-600 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition inline-flex items-center gap-1.5"
-              >
-                Download Offer Letter (PDF)
-              </a>
-            </div>
-          )}
-
-          {/* Certificate Banner */}
-          {app.certificate && (
-            <div className="mt-4 rounded-lg border-2 border-teal-600 bg-teal-50 p-5 text-teal-950">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-sm font-bold uppercase tracking-wide text-teal-900">Certificate of Completion Issued!</h3>
-                  <p className="mt-1 text-xs">
-                    Serial Number: <strong className="font-mono text-navy-950">{app.certificate.serialNo}</strong> · Issued on {new Date(app.certificate.issuedAt).toLocaleDateString()}
-                  </p>
-                  <p className="text-[11px] text-teal-800 mt-0.5">
-                    Your training certificate is officially registered with a cryptographic QR code for online verification.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href="/api/public/application/documents/certificate"
-                    download={`ADA-Certificate-${app.certificate.serialNo.replace(/[/\\?%*:|"<>]/g, '_')}.pdf`}
-                    className="rounded-md bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 transition"
-                  >
-                    Download Certificate (PDF)
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/verify?serial=${encodeURIComponent(app.certificate!.serialNo)}`)}
-                    className="rounded-md border border-teal-700 bg-white px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 transition"
-                  >
-                    Verify Authenticity
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {formError && (
-          <div className="rounded-md bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-            {formError}
-          </div>
+        {['ACCEPTED', 'DOCUMENT_VERIFIED'].includes(status) && (
+          <section className="card card-pad">
+            <h2 className="section-title">Reporting documents</h2>
+            <p className="mt-1 text-sm text-muted">Upload scans in advance so Security can check them quickly. Bring the originals as well.</p>
+            <ul className="mt-2 divide-y divide-rule-soft">{DOCS_FOR_REPORTING.map(docRow)}</ul>
+          </section>
         )}
 
-        {/* Content: Either Multi-Step Form or Summary View */}
-        {showForm ? (
-          <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm space-y-6">
-            <div className="flex border-b border-slate-200 pb-3 gap-2">
-              {[
-                { key: 'personal', label: '1. Personal Details' },
-                { key: 'academic', label: '2. Academic Details' },
-                { key: 'project', label: '3. Project & Synopsis' },
-                { key: 'docs', label: '4. Document Checklist' },
-                { key: 'review', label: '5. Review & Submit' },
-              ].map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key as any)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition ${
-                    activeTab === tab.key ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+        {formOpen ? (
+          <section className="card">
+            <nav id="form-steps" aria-label="Form steps" className="scroll-mt-24 border-b border-rule px-6 py-3">
+              <ol className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                {STEPS.map((s, i) => (
+                  <li key={s.key}>
+                    <button type="button" onClick={() => goTo(i)} aria-current={s.key === step ? 'step' : undefined} className={`flex items-center gap-2 ${s.key === step ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`}>
+                      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${s.key === step ? 'bg-ada text-white' : 'bg-slate-100'}`}>{i + 1}</span>
+                      {s.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
 
-            {/* Tab 1: Personal Details */}
-            {activeTab === 'personal' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <label className="label">Full Name (as per matriculation certificate)</label>
-                  <input
-                    type="text"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
+            <div className="p-6">
+              {step === 'personal' && (
+                <div className="grid gap-5 md:grid-cols-2">
+                  <Field label="Full name" htmlFor="fullName" hint={lockHint ?? 'As on your 10th standard certificate.'}>
+                    <input id="fullName" className="field" value={form.fullName} onChange={(e) => set('fullName', e.target.value)} maxLength={100} autoComplete="name" readOnly={identityLocked} />
+                  </Field>
+                  <Field label="Date of birth" htmlFor="dob" hint={lockHint}>
+                    <input id="dob" type="date" className="field" max={isoToday()} value={form.dob} onChange={(e) => set('dob', e.target.value)} readOnly={identityLocked} />
+                  </Field>
+                  <Field label="Father's name" htmlFor="fatherName" hint={lockHint}>
+                    <input id="fatherName" className="field" value={form.fatherName} onChange={(e) => set('fatherName', e.target.value)} maxLength={100} readOnly={identityLocked} />
+                  </Field>
+                  <Field label="Gender" htmlFor="gender">
+                    <select id="gender" className="field" value={form.gender} onChange={(e) => set('gender', e.target.value)} disabled={identityLocked}>
+                      <option value="">Choose</option>
+                      <option>Male</option>
+                      <option>Female</option>
+                      <option>Other</option>
+                    </select>
+                  </Field>
+                  <Field label="Nationality" htmlFor="nationality" hint="Only Indian citizens are eligible.">
+                    <input id="nationality" className="field" value={form.nationality} readOnly />
+                  </Field>
+                  <Field label="Aadhaar: last 4 digits" htmlFor="aadhaar" hint={lockHint ?? 'Only these four digits are stored.'}>
+                    <input id="aadhaar" className="field mono" inputMode="numeric" maxLength={4} placeholder="1234" value={form.aadhaarLast4} onChange={(e) => set('aadhaarLast4', e.target.value.replace(/\D/g, ''))} readOnly={identityLocked} />
+                  </Field>
+                  <Field label="Mobile number" htmlFor="phone" hint="10 digits, without +91.">
+                    <input id="phone" type="tel" className="field" inputMode="numeric" maxLength={10} value={form.phone} onChange={(e) => set('phone', e.target.value.replace(/\D/g, ''))} autoComplete="tel-national" />
+                  </Field>
+                  <Field label="Alternate number (optional)" htmlFor="altPhone">
+                    <input id="altPhone" type="tel" className="field" inputMode="numeric" maxLength={10} value={form.altPhone} onChange={(e) => set('altPhone', e.target.value.replace(/\D/g, ''))} />
+                  </Field>
+                  <Field label="Permanent address" htmlFor="permanentAddress" className="md:col-span-2">
+                    <textarea id="permanentAddress" rows={2} className="field" value={form.permanentAddress} onChange={(e) => set('permanentAddress', e.target.value)} maxLength={500} />
+                  </Field>
+                  <Field label="Local address" htmlFor="localAddress" hint="Where you will stay during the internship, if different." className="md:col-span-2">
+                    <textarea id="localAddress" rows={2} className="field" value={form.localAddress} onChange={(e) => set('localAddress', e.target.value)} maxLength={500} />
+                  </Field>
                 </div>
-                <div>
-                  <label className="label">Date of Birth</label>
-                  <input
-                    type="date"
-                    max={todayIso}
-                    value={formData.dob}
-                    onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
+              )}
+
+              {step === 'academic' && (
+                <div className="grid gap-5 md:grid-cols-2">
+                  <Field label="College or institution" htmlFor="collegeName" hint="Exactly as on the college letterhead. It is printed on your certificate." className="md:col-span-2">
+                    <input id="collegeName" className="field" value={form.collegeName} onChange={(e) => set('collegeName', e.target.value)} maxLength={150} />
+                  </Field>
+                  <Field label="University" htmlFor="universityName">
+                    <input id="universityName" className="field" value={form.universityName} onChange={(e) => set('universityName', e.target.value)} maxLength={150} />
+                  </Field>
+                  <Field label="University registration / roll number" htmlFor="rollNumber">
+                    <input id="rollNumber" className="field mono" value={form.rollNumber} onChange={(e) => set('rollNumber', e.target.value.toUpperCase())} maxLength={40} />
+                  </Field>
+                  <Field label="College address with PIN" htmlFor="collegeAddress" className="md:col-span-2">
+                    <textarea id="collegeAddress" rows={2} className="field" value={form.collegeAddress} onChange={(e) => set('collegeAddress', e.target.value)} maxLength={300} />
+                  </Field>
+                  <Field label="Degree" htmlFor="degree">
+                    <select id="degree" className="field" value={form.degree} onChange={(e) => set('degree', e.target.value)}>
+                      {(app.level === 'UG' ? ['B.E.', 'B.Tech'] : ['M.E.', 'M.Tech']).map((d) => (
+                        <option key={d}>{d}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Category" htmlFor="category">
+                    <select id="category" className="field" value={form.category} onChange={(e) => set('category', e.target.value)}>
+                      <option value="">Choose</option>
+                      <option value="GENERAL">General</option>
+                      <option value="EWS">EWS</option>
+                      <option value="OBC">OBC</option>
+                      <option value="SC">SC</option>
+                      <option value="ST">ST</option>
+                    </select>
+                  </Field>
+                  <Field label="Discipline" htmlFor="discipline" hint="For example, Aeronautical Engineering.">
+                    <input id="discipline" className="field" value={form.discipline} onChange={(e) => set('discipline', e.target.value)} maxLength={100} />
+                  </Field>
+                  <Field label="Branch code" htmlFor="branchCode" hint="For example, AE or ECE.">
+                    <input id="branchCode" className="field" value={form.branchCode} onChange={(e) => set('branchCode', e.target.value.toUpperCase())} maxLength={20} />
+                  </Field>
+                  <Field label="Semester completed" htmlFor="semester">
+                    <input id="semester" className="field" placeholder="6th" value={form.semester} onChange={(e) => set('semester', e.target.value)} maxLength={20} />
+                  </Field>
+                  <Field label="Year of study" htmlFor="yearOfStudy">
+                    <input id="yearOfStudy" className="field" placeholder="3rd year" value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} maxLength={20} />
+                  </Field>
+                  <Field label="Average CGPA (out of 10)" htmlFor="cgpa" hint="Average of all semesters completed.">
+                    <input id="cgpa" type="number" step="0.01" min={0} max={10} className="field num" value={form.cgpa} onChange={(e) => set('cgpa', e.target.value === '' ? '' : Number(e.target.value))} />
+                  </Field>
                 </div>
-                <div>
-                  <label className="label">Father's Name</label>
-                  <input
-                    type="text"
-                    value={formData.fatherName}
-                    onChange={(e) => setFormData({ ...formData, fatherName: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">Gender</label>
-                  <select
-                    value={formData.gender}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    className="field field-normal"
+              )}
+
+              {step === 'project' && (
+                <div className="space-y-5">
+                  <div className="grid gap-5 md:grid-cols-3">
+                    <Field label="Duration in weeks" htmlFor="durationWeeks" hint={weeksRange.text}>
+                      <input
+                        id="durationWeeks"
+                        type="number"
+                        min={weeksRange.min}
+                        max={weeksRange.max}
+                        className="field num"
+                        value={form.durationWeeks}
+                        onChange={(e) => {
+                          const w = e.target.value === '' ? '' : Number(e.target.value);
+                          setForm((f) => (f ? { ...f, durationWeeks: w, endDate: f.startDate && w ? addDays(f.startDate, Number(w) * 7) : f.endDate } : f));
+                        }}
+                      />
+                    </Field>
+                    <Field label="Start date" htmlFor="startDate" hint="At least a month from today.">
+                      <input
+                        id="startDate"
+                        type="date"
+                        min={addDays(isoToday(), 30)}
+                        className="field"
+                        value={form.startDate}
+                        onChange={(e) => {
+                          const start = e.target.value;
+                          setForm((f) => (f ? { ...f, startDate: start, endDate: start && f.durationWeeks ? addDays(start, Number(f.durationWeeks) * 7) : f.endDate } : f));
+                        }}
+                      />
+                    </Field>
+                    <Field label="End date" htmlFor="endDate" error={datesInvalid ? 'The end date must be after the start date.' : null} hint="Filled in from the start date and duration.">
+                      <input id="endDate" type="date" min={form.startDate} className={`field ${datesInvalid ? 'field-error' : ''}`} value={form.endDate} onChange={(e) => set('endDate', e.target.value)} />
+                    </Field>
+                  </div>
+                  <Field label="Project topic" htmlFor="topic">
+                    <input id="topic" className="field" value={form.topic} onChange={(e) => set('topic', e.target.value)} maxLength={250} />
+                  </Field>
+                  <Field
+                    label={
+                      <span className="flex justify-between">
+                        <span>Synopsis</span>
+                        <span className={`num font-normal ${synopsisWords > 150 ? 'font-semibold text-red-700' : 'text-muted'}`}>{synopsisWords} / 150 words</span>
+                      </span>
+                    }
+                    htmlFor="synopsis"
+                    error={synopsisWords > 150 ? 'The guidelines allow at most 150 words.' : null}
+                    hint="Objectives, method and why the work suits ADA."
                   >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label">Nationality</label>
-                  <input type="text" value={formData.nationality} readOnly className="field field-normal bg-slate-50" />
-                </div>
-                <div>
-                  <label className="label">Aadhaar (Last 4 Digits Only)</label>
-                  <input
-                    type="text"
-                    maxLength={4}
-                    placeholder="e.g. 1234"
-                    value={formData.aadhaarLast4}
-                    onChange={(e) => setFormData({ ...formData, aadhaarLast4: e.target.value })}
-                    required
-                    className="field field-normal font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="label">Mobile Phone (10 digits)</label>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">Alternative Phone</label>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={formData.altPhone}
-                    onChange={(e) => setFormData({ ...formData, altPhone: e.target.value })}
-                    className="field field-normal"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="label">Permanent Address</label>
-                  <textarea
-                    rows={2}
-                    value={formData.permanentAddress}
-                    onChange={(e) => setFormData({ ...formData, permanentAddress: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="label">Local / Residential Address (in Bengaluru if applicable)</label>
-                  <textarea
-                    rows={2}
-                    value={formData.localAddress}
-                    onChange={(e) => setFormData({ ...formData, localAddress: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Tab 2: Academic Details */}
-            {activeTab === 'academic' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="md:col-span-2 border-b border-slate-100 pb-1">
-                  <h4 className="font-bold text-navy-950 uppercase tracking-wide">
-                    College / Institution
-                  </h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Printed on your recommendation letter, offer letter and certificate.
-                  </p>
-                </div>
-                <div className="md:col-span-2">
-                  <label className="label">College / Institution Name (as on letterhead)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BMS College of Engineering, Bengaluru"
-                    value={formData.collegeName}
-                    onChange={(e) => setFormData({ ...formData, collegeName: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">University / Board</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Visvesvaraya Technological University"
-                    value={formData.universityName}
-                    onChange={(e) => setFormData({ ...formData, universityName: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">University Roll / Enrolment Number</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 1BM21AE045"
-                    value={formData.rollNumber}
-                    onChange={(e) => setFormData({ ...formData, rollNumber: e.target.value.toUpperCase() })}
-                    required
-                    className="field field-normal font-mono uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="label">Category</label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    required
-                    className="field field-normal"
-                  >
-                    <option value="GENERAL">General</option>
-                    <option value="EWS">EWS</option>
-                    <option value="OBC">OBC</option>
-                    <option value="SC">SC</option>
-                    <option value="ST">ST</option>
-                  </select>
-                </div>
-                <div className="md:col-span-2">
-                  <label className="label">College Address (with PIN)</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Department, college, place, PIN"
-                    value={formData.collegeAddress}
-                    onChange={(e) => setFormData({ ...formData, collegeAddress: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-
-                <div className="md:col-span-2 border-b border-slate-100 pb-1 pt-2">
-                  <h4 className="font-bold text-navy-950 uppercase tracking-wide">Course Details</h4>
-                </div>
-                <div>
-                  <label className="label">Discipline / Branch Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Aeronautical / Computer Science"
-                    value={formData.discipline}
-                    onChange={(e) => setFormData({ ...formData, discipline: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">Branch Code</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. AE, CSE, ECE"
-                    value={formData.branchCode}
-                    onChange={(e) => setFormData({ ...formData, branchCode: e.target.value })}
-                    required
-                    className="field field-normal uppercase"
-                  />
-                </div>
-                <div>
-                  <label className="label">Degree</label>
-                  <select
-                    value={formData.degree}
-                    onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
-                    className="field field-normal"
-                  >
-                    <option value="B.Tech">B.Tech</option>
-                    <option value="B.E.">B.E.</option>
-                    <option value="M.Tech">M.Tech</option>
-                    <option value="M.E.">M.E.</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label">Current Semester</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 6th Semester"
-                    value={formData.semester}
-                    onChange={(e) => setFormData({ ...formData, semester: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">Year of Study</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 3rd Year"
-                    value={formData.yearOfStudy}
-                    onChange={(e) => setFormData({ ...formData, yearOfStudy: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-                <div>
-                  <label className="label">Average CGPA (Scale of 10.0)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="10"
-                    value={formData.cgpa}
-                    onChange={(e) => setFormData({ ...formData, cgpa: parseFloat(e.target.value) || 0 })}
-                    required
-                    className="field field-normal font-mono"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* Tab 3: Project & Synopsis */}
-            {activeTab === 'project' && (
-              <div className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="label">Duration (in Weeks)</label>
-                    <input
-                      type="number"
-                      min={app.level === 'PG' ? 24 : 12}
-                      max={app.level === 'PG' ? 52 : 20}
-                      value={formData.durationWeeks}
-                      onChange={(e) => {
-                        const durationWeeks = parseInt(e.target.value) || 0;
-                        setFormData({
-                          ...formData,
-                          durationWeeks,
-                          endDate:
-                            formData.startDate && durationWeeks > 0
-                              ? addWeeks(formData.startDate, durationWeeks)
-                              : formData.endDate,
-                        });
-                      }}
-                      required
-                      className="field field-normal font-mono"
-                    />
-                    <p className="mt-1 text-[10px] text-slate-500">
-                      {app.level === 'PG' ? 'PG: 24-52 weeks (6-12 months)' : 'UG: 12-20 weeks'}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="label">Proposed Start Date</label>
-                    <input
-                      type="date"
-                      min={earliestStartIso}
-                      value={formData.startDate}
-                      onChange={(e) => {
-                        const startDate = e.target.value;
-                        setFormData({
-                          ...formData,
-                          startDate,
-                          endDate: startDate
-                            ? addWeeks(startDate, formData.durationWeeks)
-                            : formData.endDate,
-                        });
-                      }}
-                      required
-                      className="field field-normal"
-                    />
-                  </div>
-                  <div>
-                    <label className="label">Proposed End Date</label>
-                    <input
-                      type="date"
-                      min={formData.startDate || todayIso}
-                      value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                      required
-                      className="field field-normal"
-                    />
-                  </div>
-                </div>
-                <p className={`text-[11px] ${dateRangeInvalid ? 'text-rose-600 font-semibold' : 'text-slate-500'}`}>
-                  {dateRangeInvalid
-                    ? 'The end date must fall after the start date.'
-                    : 'The end date is filled in automatically from the start date and duration; adjust it only if your college has fixed dates.'}
-                </p>
-
-                <div>
-                  <label className="label">Project Title / Topic</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Computational Fluid Dynamics on Transonic Delta Wings"
-                    value={formData.topic}
-                    onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
-                    required
-                    className="field field-normal"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="label">Project Synopsis (Mandatory Annexure-I: Max 150 words)</label>
-                    <span className={`text-[11px] font-mono font-bold ${wordCount > 150 ? 'text-rose-600' : 'text-slate-500'}`}>
-                      {wordCount} / 150 words
-                    </span>
-                  </div>
-                  <textarea
-                    rows={4}
-                    placeholder="Briefly summarize proposed project objectives, methodology, and relevance to aerospace engineering..."
-                    value={formData.synopsis}
-                    onChange={(e) => setFormData({ ...formData, synopsis: e.target.value })}
-                    required
-                    className={`field field-normal ${wordCount > 150 ? 'border-rose-400 ring-2 ring-rose-200' : ''}`}
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 pt-2">
-                  <input
-                    type="checkbox"
-                    id="empChild"
-                    checked={formData.employeeChildFlag}
-                    onChange={(e) => setFormData({ ...formData, employeeChildFlag: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                  />
-                  <label htmlFor="empChild" className="text-slate-700 cursor-pointer">
-                    I am a ward / child of an ADA or DRDO employee
+                    <textarea id="synopsis" rows={6} className={`field ${synopsisWords > 150 ? 'field-error' : ''}`} value={form.synopsis} onChange={(e) => set('synopsis', e.target.value)} />
+                  </Field>
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-1" checked={form.employeeChildFlag} onChange={(e) => set('employeeChildFlag', e.target.checked)} />
+                    I am the son or daughter of an ADA employee.
                   </label>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Tab 4: Documents Checklist */}
-            {activeTab === 'docs' && (
-              <div className="space-y-4 text-xs">
-                <div className="rounded-md border border-slate-200 p-4 bg-slate-50">
-                  <h4 className="font-bold text-navy-950 uppercase tracking-wide">Required Scanned Documents</h4>
-                  <p className="mt-1 text-slate-600 leading-relaxed">
-                    Upload clear scanned PDFs or images. Per Non-negotiable Rule 10, an application without a signed and sealed college recommendation letter cannot pass screening.
-                  </p>
-                </div>
-
-                {/* Pre-filled Template Download Box */}
-                <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h5 className="font-bold text-navy-950">Pre-filled College Recommendation Letter (Annexure-II)</h5>
-                    <p className="text-slate-600 mt-0.5 text-[11px] leading-relaxed">
-                      Download your pre-filled letter, get it printed on College Letterhead, signed and sealed by Principal / Head of Institution, then scan and upload it below.
-                    </p>
+              {step === 'docs' && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 px-4 py-3 text-sm">
+                    <p className="max-w-xl text-ink-soft">Download the recommendation letter pre-filled with your details, have it printed on college letterhead, signed and sealed by your Principal/HOD, then upload the scan.</p>
+                    <a className="btn-secondary btn-sm" href="/api/public/application/documents/recommendation-template" target="_blank" rel="noreferrer">
+                      Letter template (PDF)
+                    </a>
                   </div>
-                  <a
-                    href="/api/public/application/documents/recommendation-template"
-                    download="ADA-College-Recommendation-Template.pdf"
-                    className="shrink-0 rounded-md bg-teal-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-800 transition inline-flex items-center gap-1.5"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    Download Pre-filled PDF
-                  </a>
+                  <ul className="divide-y divide-rule-soft">{DOCS_BEFORE_SUBMIT.map(docRow)}</ul>
+                  <p className="hint">PDF, PNG or JPG, up to 10 MB each. Uploading again replaces the earlier copy; ADA keeps both versions.</p>
                 </div>
+              )}
 
-                <div className="space-y-3">
-                  {[
-                    { kind: 'COLLEGE_LETTER', label: 'College Recommendation Letter (Signed & Sealed on College Letterhead)', mandatory: true },
-                    { kind: 'PHOTO', label: 'Passport Photo of Candidate', mandatory: false },
-                    { kind: 'UNDERTAKING', label: 'Signed Student Undertaking', mandatory: false },
-                  ].map((docType) => {
-                    const existing = app.documents.find(d => d.kind === docType.kind);
-                    return (
-                      <div key={docType.kind} className="rounded border border-slate-200 p-3 flex items-center justify-between">
-                        <div>
-                          <p className="font-semibold text-slate-800">
-                            {docType.label} {docType.mandatory && <span className="text-rose-600">*</span>}
-                          </p>
-                          {existing ? (
-                            <p className="text-[11px] text-emerald-700 mt-0.5">
-                              ✓ Uploaded (v{existing.version}) on {new Date(existing.uploadedAt).toLocaleDateString()}
-                              {existing.verifiedAt && ' · Verified by Admin & HR'}
-                            </p>
-                          ) : (
-                            <p className="text-[11px] text-slate-400 mt-0.5">Not uploaded yet</p>
-                          )}
-                        </div>
-                        <div>
-                          <input
-                            type="file"
-                            id={`file-${docType.kind}`}
-                            className="hidden"
-                            accept=".pdf,.png,.jpg,.jpeg"
-                            onChange={(e) => {
-                              if (e.target.files?.[0]) handleFileUpload(docType.kind, e.target.files[0]);
-                            }}
-                          />
-                          <label
-                            htmlFor={`file-${docType.kind}`}
-                            className="cursor-pointer inline-flex items-center px-3 py-1.5 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                          >
-                            {existing ? 'Upload New Version' : 'Upload File'}
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Tab 5: Review & Submit */}
-            {activeTab === 'review' && (
-              <div className="space-y-4 text-xs">
-                <div className="rounded-md border border-slate-200 bg-slate-50 p-4 space-y-2">
-                  <h4 className="font-bold text-navy-950 uppercase tracking-wide">Review Submission Summary</h4>
-                  <p><strong>Candidate:</strong> {formData.fullName} ({formData.gender}, {formData.dob})</p>
-                  <p><strong>College:</strong> {formData.collegeName} · {formData.universityName} · Roll {formData.rollNumber}</p>
-                  <p><strong>Academic:</strong> {formData.degree} in {formData.discipline} ({formData.semester}) · CGPA: {formData.cgpa} · Category: {formData.category}</p>
-                  <p><strong>Internship:</strong> {formData.topic} ({formData.durationWeeks} weeks, {formData.startDate} to {formData.endDate})</p>
-                  <p><strong>College Letter:</strong> {app.documents.some(d => d.kind === 'COLLEGE_LETTER') ? 'Uploaded' : 'MISSING'}</p>
-                </div>
-
-                <div className="rounded border border-amber-200 bg-amber-50 p-3 space-y-2">
-                  <div className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      id="decl"
-                      checked={formData.declarationSigned}
-                      onChange={(e) => setFormData({ ...formData, declarationSigned: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                    />
-                    <label htmlFor="decl" className="text-slate-800 leading-relaxed cursor-pointer">
-                      I hereby certify that all information submitted is true and complete. I understand that admission is referral-only, strictly without stipend, and subject to 100% attendance, security clearance, and guide clearance.
+              {step === 'review' && (
+                <div className="space-y-5">
+                  <Facts
+                    items={[
+                      ['Name', form.fullName],
+                      ['Date of birth', formatDate(form.dob)],
+                      ['College', form.collegeName],
+                      ['University and roll number', [form.universityName, form.rollNumber].filter(Boolean).join(', ')],
+                      ['Course', [form.degree, form.discipline, form.semester && `${form.semester} semester`].filter(Boolean).join(', ')],
+                      ['CGPA', form.cgpa],
+                      ['Project', form.topic],
+                      ['Period', `${formatDate(form.startDate)} to ${formatDate(form.endDate)} (${form.durationWeeks} weeks)`],
+                      ['College letter', hasLetter ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                    ]}
+                  />
+                  {status !== 'SUBMITTED' && (
+                    <label className="flex items-start gap-3 rounded-md border border-rule bg-slate-50 px-4 py-3 text-sm leading-relaxed">
+                      <input type="checkbox" className="mt-1" checked={form.declarationSigned} onChange={(e) => set('declarationSigned', e.target.checked)} />
+                      The information above is correct to the best of my knowledge and belief. If it is found to be incorrect, my candidature may be cancelled. I understand there is no stipend, that 100% attendance is required, and that I must produce a police clearance certificate to join.
                     </label>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-4 border-t border-slate-200">
-                  <span className="text-[11px] text-slate-500">
-                    Save Draft below keeps your work; nothing is submitted until you press Submit.
-                  </span>
-
-                  {app.status === 'SUBMITTED' ? (
-                    <button
-                      type="button"
-                      onClick={() => editMutation.mutate({ ...formData, revision: app.revision })}
-                      disabled={editMutation.isPending || wordCount > 150}
-                      className="rounded-md bg-teal-600 px-5 py-2 font-bold text-white hover:bg-teal-500"
-                    >
-                      Save Revision ({app.revision + 1})
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => submitMutation.mutate(formData)}
-                      disabled={
-                        submitMutation.isPending ||
-                        !formData.declarationSigned ||
-                        wordCount > 150 ||
-                        dateRangeInvalid
-                      }
-                      className="rounded-md bg-teal-600 px-6 py-2 font-bold text-white hover:bg-teal-500 disabled:opacity-50"
-                    >
-                      {submitMutation.isPending ? 'Submitting...' : 'Submit Application'}
-                    </button>
                   )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
-            {/* Step controls: Back, Save Draft, Save & Next */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule bg-slate-50 px-6 py-4">
               <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => goToStep(stepIndex - 1)}
-                  disabled={stepIndex === 0}
-                  className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                >
-                  ← Back
+                <button type="button" className="btn-secondary" onClick={() => goTo(stepIndex - 1)} disabled={stepIndex === 0}>
+                  Back
                 </button>
-                <button
-                  type="button"
-                  onClick={() => saveDraftMutation.mutate(formData)}
-                  disabled={saveDraftMutation.isPending}
-                  className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                >
-                  {saveDraftMutation.isPending ? 'Saving…' : 'Save Draft'}
-                </button>
-                {saveNotice && (
-                  <span role="status" className="text-[11px] font-semibold text-emerald-700">
-                    ✓ {saveNotice}
-                  </span>
+                {status !== 'SUBMITTED' && (
+                  <button type="button" className="btn-ghost" onClick={() => saveDraft.mutate(form)} disabled={saveDraft.isPending}>
+                    {saveDraft.isPending ? 'Saving…' : 'Save'}
+                  </button>
+                )}
+                {saved && <span role="status" className="text-sm text-emerald-700">✓ {saved}</span>}
+                {editing && (
+                  <button type="button" className="btn-ghost" onClick={() => { setEditing(false); setForm(formFrom(app)); setError(null); }}>
+                    Cancel changes
+                  </button>
                 )}
               </div>
-
-              {stepIndex < steps.length - 1 && (
-                <button
-                  type="button"
-                  onClick={saveAndNext}
-                  disabled={saveDraftMutation.isPending}
-                  className="rounded-md bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-500 disabled:opacity-50"
-                >
-                  Save &amp; Next →
+              {stepIndex < STEPS.length - 1 ? (
+                status === 'SUBMITTED' ? (
+                  <button type="button" className="btn" onClick={() => goTo(stepIndex + 1)}>
+                    Next
+                  </button>
+                ) : (
+                  <button type="button" className="btn" onClick={saveAndNext} disabled={saveDraft.isPending}>
+                    Save and continue
+                  </button>
+                )
+              ) : status === 'SUBMITTED' ? (
+                <button type="button" className="btn" disabled={saveEdit.isPending || synopsisWords > 150 || datesInvalid} onClick={() => saveEdit.mutate(form)}>
+                  {saveEdit.isPending ? 'Saving…' : 'Save changes'}
+                </button>
+              ) : (
+                <button type="button" className="btn" disabled={submit.isPending || !form.declarationSigned || synopsisWords > 150 || datesInvalid || !hasLetter} onClick={() => submit.mutate(form)}>
+                  {submit.isPending ? 'Submitting…' : status === 'RETURNED_FOR_CORRECTION' ? 'Submit again' : 'Submit application'}
                 </button>
               )}
             </div>
-          </div>
+          </section>
         ) : (
-          /* View Mode */
-          <div className="space-y-6">
-            <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex justify-between items-center border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-base font-bold text-navy-950">Submitted Application Packet</h2>
-                  <p className="text-xs text-slate-500">Revision #{app.revision} · Submitted {app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : '—'}</p>
-                </div>
-                {app.editable && (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(true)}
-                    className="rounded-md bg-teal-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-teal-500"
-                  >
-                    Edit Application
-                  </button>
-                )}
+          <section className="card card-pad">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="section-title">Your application</h2>
+                <p className="text-sm text-muted">Submitted {formatDate(app.submittedAt ?? null)}{app.revision > 1 ? `, revised ${app.revision - 1} time${app.revision > 2 ? 's' : ''}` : ''}</p>
               </div>
-
-              <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wider mb-2">Student Particulars</h3>
-                  <dl className="divide-y divide-slate-100">
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Name</dt><dd className="font-semibold text-navy-950">{app.student.fullName}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Date of Birth</dt><dd className="text-slate-900">{app.student.dob}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Aadhaar (Masked)</dt><dd className="font-mono text-slate-900">{app.student.aadhaarMasked}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Email</dt><dd className="text-slate-900">{app.student.email}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Phone</dt><dd className="text-slate-900">{app.student.phone}</dd></div>
-                  </dl>
-                </div>
-
-                <div>
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wider mb-2">Academic & Training Details</h3>
-                  <dl className="divide-y divide-slate-100">
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">College</dt><dd className="text-right text-slate-900 max-w-[220px]">{app.student.collegeName ?? '—'}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">University / Roll No</dt><dd className="text-right text-slate-900 max-w-[220px]">{app.student.universityName ?? '—'} · {app.student.rollNumber ?? '—'}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Category</dt><dd className="text-slate-900">{app.student.category ?? '—'}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Degree & Discipline</dt><dd className="text-slate-900">{app.academic.degree} · {app.academic.discipline}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">CGPA</dt><dd className="font-mono font-bold text-slate-900">{app.academic.cgpa}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Duration</dt><dd className="text-slate-900">{app.project.durationWeeks} Weeks</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Proposed Dates</dt><dd className="text-slate-900">{app.project.startDate} to {app.project.endDate}</dd></div>
-                    <div className="py-1.5 flex justify-between"><dt className="text-slate-500">Topic</dt><dd className="font-medium text-navy-950 text-right max-w-[200px]">{app.project.topic}</dd></div>
-                  </dl>
-                </div>
-              </div>
-
-              <div className="mt-5 border-t border-slate-100 pt-4 text-xs">
-                <h4 className="font-bold text-slate-900 mb-1">Project Synopsis</h4>
-                <p className="text-slate-600 bg-slate-50 p-3 rounded leading-relaxed">{app.project.synopsis}</p>
-              </div>
+              {app.editable && (
+                <button type="button" className="btn-secondary" onClick={() => { setForm(formFrom(app)); setEditing(true); setStep('personal'); }}>
+                  Correct my application
+                </button>
+              )}
             </div>
-
-            {/* Revisions History Card */}
-            {app.revisions && app.revisions.length > 0 && (
-              <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm text-xs">
-                <h3 className="font-bold text-navy-950 uppercase tracking-wide mb-3">Revision Audit Trail (Immutable)</h3>
-                <div className="space-y-2">
-                  {app.revisions.map((rev) => (
-                    <div key={rev.revisionNo} className="flex justify-between items-center rounded border border-slate-200 p-2.5 bg-slate-50">
-                      <div>
-                        <span className="font-bold text-teal-700">Revision #{rev.revisionNo}</span>
-                        <span className="text-slate-500 ml-2">Fields: {rev.changedFields.join(', ')}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-400 font-mono">
-                        {new Date(rev.submittedAt).toLocaleString()}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            <Facts
+              items={[
+                ['Name', app.student.fullName],
+                ['Date of birth', formatDate(app.student.dob)],
+                ['Email', app.student.email],
+                ['Mobile', app.student.phone],
+                ['Aadhaar', <span className="mono">{app.student.aadhaarMasked}</span>],
+                ['College', app.student.collegeName],
+                ['University and roll number', [app.student.universityName, app.student.rollNumber].filter(Boolean).join(', ')],
+                ['Course', [app.academic.degree, app.academic.discipline].filter(Boolean).join(', ')],
+                ['CGPA', app.academic.cgpa],
+                ['Period', `${formatDate(app.project.startDate)} to ${formatDate(app.project.endDate)} (${app.project.durationWeeks ?? '—'} weeks)`],
+                ['Project', app.project.topic],
+              ]}
+            />
+            {app.project.synopsis && (
+              <div className="mt-5 border-t border-rule-soft pt-4">
+                <p className="text-xs text-muted">Synopsis</p>
+                <p className="mt-1 max-w-prose text-sm leading-relaxed whitespace-pre-line">{app.project.synopsis}</p>
               </div>
             )}
-          </div>
+            {app.lockNotice && <p className="hint mt-5">{app.lockNotice}</p>}
+          </section>
         )}
-      </main>
-    </div>
+
+        {canWithdraw && (
+          <p className="text-sm text-muted">
+            No longer want this internship?{' '}
+            <button type="button" className="font-medium text-red-700 underline" onClick={() => setConfirm('withdraw')}>
+              Withdraw my application
+            </button>
+          </p>
+        )}
+      </div>
+
+      {confirm && (
+        <Dialog
+          title={confirm === 'decline' ? 'Decline the offer?' : 'Withdraw your application?'}
+          onClose={() => setConfirm(null)}
+          footer={
+            <>
+              <button type="button" className="btn-secondary" onClick={() => setConfirm(null)}>
+                Go back
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={respond.isPending || withdraw.isPending}
+                onClick={() => (confirm === 'decline' ? respond.mutate('DECLINE') : withdraw.mutate())}
+              >
+                {confirm === 'decline' ? 'Decline offer' : 'Withdraw application'}
+              </button>
+            </>
+          }
+        >
+          <p>This is final. Your application will be closed and cannot be reopened.</p>
+        </Dialog>
+      )}
+    </PublicShell>
   );
 };

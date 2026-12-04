@@ -12,18 +12,44 @@ import {
 } from '../../services/staff-auth.service.js';
 import { regenerateSession, destroySession } from '../../middleware/auth.js';
 
+// Staff usually share one office address (NAT/proxy), so a per-IP limit of a
+// few codes would lock out the whole building. Limit each mailbox tightly and
+// each network address generously.
+const perNetworkLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  // Shared by all four sign-in steps (three requests per sign-in): ~200 sign-ins.
+  limit: 600,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many sign-in attempts from this network. Try again in a few minutes.' } },
+});
+
 const emailLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 5,
+  keyGenerator: (req) => `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
   skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many codes requested. Try again later.' } },
 });
 
+/** Five authenticator guesses per sign-in attempt (its signed pending token). */
+const totpLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => `pending:${String(req.body?.pendingId ?? '')}`,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many wrong codes. Start signing in again.' } },
+});
+
 const verifyLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  limit: 20,
+  // Wrong email codes are already capped per challenge (5 tries); this only stops floods.
+  limit: 200,
   skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
   standardHeaders: 'draft-7',
   legacyHeaders: false,
@@ -43,7 +69,7 @@ export const staffAuthRouter = (deps: AppDeps): Router => {
     return deps.prisma;
   };
 
-  router.post('/email/request', emailLimiter, async (req, res) => {
+  router.post('/email/request', perNetworkLimiter, emailLimiter, async (req, res) => {
     const body = staffEmailRequestSchema.parse(req.body);
     const challenge = await requestStaffOtp(
       { prisma: requirePrisma(), env: deps.env },
@@ -52,7 +78,7 @@ export const staffAuthRouter = (deps: AppDeps): Router => {
     res.status(202).json(challenge);
   });
 
-  router.post('/otp/verify', verifyLimiter, async (req, res) => {
+  router.post('/otp/verify', perNetworkLimiter, verifyLimiter, async (req, res) => {
     const body = otpVerifySchema.parse(req.body);
     const pending = await verifyStaffOtp(
       { prisma: requirePrisma(), env: deps.env },
@@ -61,7 +87,7 @@ export const staffAuthRouter = (deps: AppDeps): Router => {
     res.json(pending);
   });
 
-  router.post('/totp/verify', verifyLimiter, async (req, res) => {
+  router.post('/totp/verify', perNetworkLimiter, totpLimiter, async (req, res) => {
     const body = totpVerifySchema.parse(req.body);
     const { user, permissions } = await verifyStaffTotp(
       { prisma: requirePrisma(), env: deps.env },
@@ -86,7 +112,7 @@ export const staffAuthRouter = (deps: AppDeps): Router => {
   });
 
   // First authenticator for an account that has none (see verifyStaffOtp).
-  router.post('/totp/enrol', verifyLimiter, async (req, res) => {
+  router.post('/totp/enrol', perNetworkLimiter, totpLimiter, async (req, res) => {
     const body = totpVerifySchema.parse(req.body);
     const { user, permissions } = await completeTotpEnrolment(
       { prisma: requirePrisma(), env: deps.env },

@@ -48,8 +48,13 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
-/** The first screen a role lands on after sign-in. */
+/** The first screen a role lands on after sign-in: its own work queue first. */
 export const homeFor = (can: (p: Permission) => boolean): string => {
+  if (can('decision:approve')) return '/decisions';
+  if (can('committee:score')) return '/committee';
+  if (can('pass:issue')) return '/reporting';
+  if (can('attendance:write')) return '/trainees';
+  if (can('referral:create')) return '/referrals';
   for (const group of NAV) for (const item of group.items) if (item.show(can)) return item.to;
   return '/account';
 };

@@ -162,6 +162,7 @@ export const ApplicationsPage = () => {
   const list = useApplications({ status, q: query });
   const rows = list.data?.applications ?? [];
   const isHr = can('screening:write');
+  const seesAll = can('screening:read');
 
   const bulkMut = useMutation({
     mutationFn: (input: { action: BulkAction; ids: string[]; reason: string }) =>
@@ -183,9 +184,9 @@ export const ApplicationsPage = () => {
   return (
     <>
       <PageHeader
-        title={isHr ? 'All applications' : 'My applications'}
+        title={seesAll ? 'All applications' : 'My applications'}
         description={
-          isHr
+          seesAll
             ? 'Every application in the current intake. Open a row to see the full record and take the next step.'
             : 'Applications you are involved in. Open a row to see the record.'
         }

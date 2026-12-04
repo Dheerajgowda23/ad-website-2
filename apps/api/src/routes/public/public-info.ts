@@ -95,7 +95,7 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
     }
   });
 
-  // Blank Annexure-II format for student/college reference
+  // Blank college recommendation letter format (to be printed on college letterhead)
   router.get('/guidelines/annexure-blank', async (_req, res, next) => {
     try {
       const pdfBytes = await generateRecommendationLetterTemplatePdf({
@@ -115,7 +115,7 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
       });
 
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'attachment; filename="ADA-Annexure-II-College-Recommendation-Blank.pdf"');
+      res.setHeader('Content-Disposition', 'attachment; filename="ADA-College-Recommendation-Letter-Format.pdf"');
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
       next(err);
@@ -133,7 +133,7 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
 
       res.json({
         policy: {
-          reference: 'ADA/ADM/EST/0267/4/S.Trng: 2025',
+          reference: 'ADA/ADM/EST/0267/4/S.Trg: 2025',
           date: '31 Dec 2025',
           eligibility: {
             ug: {
@@ -149,7 +149,7 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
           },
           stipend: 'No stipend, no industrial training, no fee.',
           attendance: '100% attendance required for certificate.',
-          referralOnly: 'Open applications are disabled. Entry is strictly by referral code from ADA or DRDO employee.',
+          entry: 'By a code from an ADA employee, or by a college recommendation letter sent to the Director (Admin & HR), after which Admin & HR issues a code. There is no open online registration.',
         },
         directorates,
       });

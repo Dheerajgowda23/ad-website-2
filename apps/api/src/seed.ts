@@ -737,7 +737,7 @@ const main = async (): Promise<void> => {
         data: {
           applicationId: application.id,
           committeeMemberId: users.COMMITTEE!.id,
-          score: 8.2,
+          score: 82,
           remarks: 'Recommended by the seeded committee review',
           recommendation: plan.status === 'NOT_RECOMMENDED' ? 'NOT_RECOMMEND' : 'RECOMMEND',
           submittedAt: new Date(),

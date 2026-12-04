@@ -10,6 +10,15 @@
   --color-aerospace-sky: #0284c7;
   --color-gold-accent: #b45309;
   --color-gold-light: #fef3c7;
+  --color-ink: #0b1a2f;
+  --color-ink-soft: #3b4a5e;
+  --color-muted: #64748b;
+  --color-rule: #d8dee8;
+  --color-rule-soft: #e8ecf2;
+  --color-ada: #1d4ed8;
+  --color-ada-dark: #1e40af;
+  --color-ada-tint: #eaf0fe;
+  --font-mono: 'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
   --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-serif: 'Cinzel', 'Playfair Display', Georgia, serif;
 }
@@ -87,28 +96,104 @@ body {
   pointer-events: none;
 }
 
-/* Form inputs & buttons with clean, high-contrast light styling */
-.field {
-  @apply w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-sm uppercase tracking-[0.14em] text-slate-900 outline-none transition shadow-2xs;
+/*
+ * Forms, buttons, badges and tables for the student pages. Sentence case and
+ * readable sizes; the landing page does not use these classes.
+ */
+@layer components {
+  .btn,
+  .btn-secondary,
+  .btn-danger,
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors;
+  }
+  .btn {
+    @apply bg-ada text-white shadow-sm hover:bg-ada-dark;
+  }
+  .btn-secondary {
+    @apply border border-rule bg-white text-ink hover:border-slate-400 hover:bg-slate-50;
+  }
+  .btn-danger {
+    @apply border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50;
+  }
+  .btn-ghost {
+    @apply px-2 text-ada hover:bg-ada-tint;
+  }
+  .btn:disabled,
+  .btn-secondary:disabled,
+  .btn-danger:disabled,
+  .btn-ghost:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-[13px];
+  }
+  .btn-block {
+    @apply w-full;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink-soft;
+  }
+  .hint {
+    @apply mt-1 text-xs text-muted;
+  }
+  .field {
+    @apply w-full rounded-md border border-rule bg-white px-3 py-2.5 text-[15px] text-ink outline-none transition-colors placeholder:text-slate-400;
+  }
+  .field:focus {
+    @apply border-ada ring-2 ring-ada/15;
+  }
+  .field:disabled,
+  .field[readonly] {
+    @apply bg-slate-50 text-muted;
+  }
+  .field-error {
+    @apply border-red-400 ring-2 ring-red-100;
+  }
+  .card {
+    @apply rounded-lg border border-rule bg-white;
+  }
+  .card-pad {
+    @apply p-6;
+  }
+  .section-title {
+    @apply text-base font-semibold text-ink;
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+  }
+  .badge::before {
+    content: '';
+    @apply h-1.5 w-1.5 rounded-full bg-current;
+  }
+  .badge-neutral {
+    @apply bg-slate-100 text-slate-600;
+  }
+  .badge-action {
+    @apply bg-ada-tint text-ada-dark;
+  }
+  .badge-waiting {
+    @apply bg-amber-50 text-amber-800;
+  }
+  .badge-success {
+    @apply bg-emerald-50 text-emerald-800;
+  }
+  .badge-stopped {
+    @apply bg-red-50 text-red-700;
+  }
+  /* Older pages still use .chip for small tags. */
+  .chip {
+    @apply inline-flex items-center rounded border border-rule bg-slate-50 px-2 py-0.5 text-xs font-medium text-ink-soft;
+  }
 }
-.field-normal {
-  @apply normal-case tracking-normal;
-}
-.field:focus {
-  @apply border-blue-600 ring-2 ring-blue-600/20 bg-white;
-}
-.btn {
-  @apply inline-flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-white shadow-sm transition;
-}
-.btn:hover {
-  @apply bg-blue-700 shadow-md;
-}
-.btn:disabled {
-  @apply cursor-not-allowed opacity-60;
-}
-.label {
-  @apply mb-1.5 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-600;
-}
-.chip {
-  @apply inline-flex items-center rounded-full border border-blue-200 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-blue-700 bg-blue-50;
+
+:focus-visible {
+  outline: 2px solid var(--color-ada);
+  outline-offset: 2px;
 }

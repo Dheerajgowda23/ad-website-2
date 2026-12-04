@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { STATUS_LABELS, type ApplicationStatus, type Level } from '@ada/shared';
 import { api } from '../api.js';
 import { useCaseAction, useSession } from '../session.js';
@@ -125,6 +125,7 @@ interface ConfirmSpec {
 
 export const ApplicationDetailPage = () => {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const { can } = useSession();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [confirm, setConfirm] = useState<ConfirmSpec | null>(null);
@@ -272,9 +273,13 @@ export const ApplicationDetailPage = () => {
   return (
     <div className="space-y-5">
       <div>
-        <Link to="/applications" className="text-sm text-ada hover:underline">
-          ← Applications
-        </Link>
+        <button
+          type="button"
+          className="text-sm text-ada hover:underline"
+          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'))}
+        >
+          ← Back
+        </button>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-semibold">{p.student.fullName ?? p.student.email}</h1>
@@ -300,7 +305,7 @@ export const ApplicationDetailPage = () => {
                 ['Date of birth', formatDate(p.student.dob)],
                 ['Gender', p.student.gender],
                 ['Nationality', p.student.nationality],
-                ['Category', p.student.category],
+                ['Category', p.student.category === 'GENERAL' ? 'General' : p.student.category],
                 ['Aadhaar', <span className="mono">{p.student.aadhaarMasked}</span>],
                 ['Email', p.student.email],
                 ['Mobile', p.student.phone],
@@ -360,7 +365,7 @@ export const ApplicationDetailPage = () => {
                         {doc.verifiedAt && ` · verified by ${doc.verifiedBy} on ${formatDate(doc.verifiedAt)}`}
                       </p>
                     </div>
-                    {(can('screening:read') || can('committee:read')) && (
+                    {(can('screening:read') || can('committee:read') || (can('document:verify') && ['POLICE_CLEARANCE', 'ID_PROOF', 'UNDERTAKING'].includes(doc.kind))) && (
                       <a className="btn-secondary btn-sm" href={`/api/staff/casework/applications/${a.id}/documents/${doc.id}/download`}>
                         Download
                       </a>

@@ -114,7 +114,11 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const applicationId = String(res.locals.applicationId ?? '');
-      const response = req.body?.response === 'ACCEPT' ? 'ACCEPT' : 'DECLINE';
+      // Declining is final, so only an explicit DECLINE declines.
+      const response = req.body?.response;
+      if (response !== 'ACCEPT' && response !== 'DECLINE') {
+        throw badRequest('INVALID_RESPONSE', 'Respond with ACCEPT or DECLINE');
+      }
       const result = await respondToStudentOffer(
         { prisma: deps.prisma },
         applicationId,

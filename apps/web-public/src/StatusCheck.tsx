@@ -1,154 +1,93 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Navbar } from './Navbar.js';
+import type { ApplicationStatus } from '@ada/shared';
 import { api, ApiError } from './api.js';
+import { ErrorNote, Facts, Field, PublicShell, RouteBar, StatusBadge, formatDate } from './ui.js';
 
 interface StatusResult {
   applicationNo: string;
   candidateName: string;
   lab: string;
   level: string;
-  status: string;
+  status: ApplicationStatus;
   submittedAt: string | null;
 }
 
+/** Anyone with the application number and date of birth can see where it stands. */
 export const StatusCheckPage = () => {
   const [appNo, setAppNo] = useState('');
   const [dob, setDob] = useState('');
-  const [submittedQuery, setSubmittedQuery] = useState<{ appNo: string; dob: string } | null>(null);
+  const [query, setQuery] = useState<{ appNo: string; dob: string } | null>(null);
 
-  const statusQuery = useQuery<StatusResult>({
-    queryKey: ['statusCheck', submittedQuery?.appNo, submittedQuery?.dob],
-    queryFn: () =>
-      api<StatusResult>(
-        `/api/public/info/status-check?applicationNo=${encodeURIComponent(submittedQuery!.appNo)}&dob=${encodeURIComponent(submittedQuery!.dob)}`,
-      ),
-    enabled: Boolean(submittedQuery?.appNo && submittedQuery?.dob),
+  const result = useQuery<StatusResult>({
+    queryKey: ['statusCheck', query],
+    queryFn: () => api(`/api/public/info/status-check?applicationNo=${encodeURIComponent(query!.appNo)}&dob=${encodeURIComponent(query!.dob)}`),
+    enabled: Boolean(query),
     retry: false,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (appNo.trim() && dob.trim()) {
-      setSubmittedQuery({ appNo: appNo.trim().toUpperCase(), dob: dob.trim() });
-    }
+    if (appNo.trim() && dob) setQuery({ appNo: appNo.trim().toUpperCase(), dob });
   };
 
+  const notFound = result.error instanceof ApiError && result.error.code === 'APPLICATION_NOT_FOUND';
+
   return (
-    <div className="min-h-screen blueprint-bg text-slate-800 flex flex-col font-sans">
-      <Navbar />
+    <PublicShell width="max-w-2xl">
+      <h1 className="text-3xl font-bold tracking-tight">Track an application</h1>
+      <p className="mt-2 text-[15px] text-ink-soft">Enter the application number you received on submission and the date of birth given in the form.</p>
 
-      <main className="mx-auto max-w-xl flex-1 px-6 py-12 w-full space-y-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="text-center">
-            <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-blue-700 font-bold block mb-1">
-              // STATUS VERIFICATION
-            </span>
-            <h1 className="text-2xl font-bold text-slate-900">Application Status</h1>
-            <p className="mt-2 text-xs text-slate-500">
-              Query current screening, Directorate confirmation, and security clearance status.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label className="label">Application Number</label>
-              <input
-                type="text"
-                placeholder="ADA/INT/R/2026/0001"
-                value={appNo}
-                onChange={(e) => setAppNo(e.target.value.toUpperCase())}
-                required
-                className="field font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="label">Date of Birth</label>
-              <input
-                type="date"
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-                required
-                className="field field-normal"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={statusQuery.isFetching}
-              className="btn mt-2"
-            >
-              {statusQuery.isFetching ? 'Querying Database…' : 'Search Dossier Status →'}
-            </button>
-          </form>
-
-          {statusQuery.isLoading && statusQuery.error === undefined && (
-            <div className="mt-6 text-center text-xs font-mono text-blue-600 animate-pulse">
-              [Fetching application records]...
-            </div>
-          )}
-
-          {statusQuery.isError && statusQuery.error && (
-            <div role="alert" className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-xs text-red-800 space-y-2">
-              <p className="font-mono font-bold">
-                [LOOKUP_ERROR]: {(statusQuery.error as ApiError).message || 'No matching application record found.'}
-              </p>
-              {(statusQuery.error as ApiError).code === 'APPLICATION_NOT_FOUND' ? (
-                <p className="leading-relaxed text-red-700">
-                  No application record matches the provided application number and date of birth.
-                  If you have not submitted your application yet, please open <a
-                    href="/application"
-                    className="underline font-semibold"
-                  >
-                    My Application
-                  </a> and sign in with your registered email.
-                  If you have already submitted, copy the application number exactly as printed
-                  (for example ADA/INT/R/2026/0001) and use the same date of birth you entered
-                  in the form.
-                </p>
-              ) : (
-                <p className="leading-relaxed text-red-700">
-                  The lookup could not be completed just now. Please verify your application number
-                  and date of birth, and try again in a moment.
-                </p>
-              )}
-            </div>
-          )}
-
-          {statusQuery.isSuccess && statusQuery.data && (
-            <div className="mt-8 rounded-lg border border-blue-200 bg-blue-50/50 p-5 space-y-3 font-mono text-xs text-slate-800">
-              <div className="flex justify-between items-center border-b border-blue-100 pb-2">
-                <span className="text-slate-500">APPLICATION NO:</span>
-                <span className="font-bold text-slate-900">{statusQuery.data.applicationNo}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-blue-100 pb-2">
-                <span className="text-slate-500">CANDIDATE:</span>
-                <span className="font-bold text-slate-900">{statusQuery.data.candidateName}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-blue-100 pb-2">
-                <span className="text-slate-500">LAB / DIVISION:</span>
-                <span className="font-bold text-slate-900">{statusQuery.data.lab}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-blue-100 pb-2">
-                <span className="text-slate-500">LEVEL:</span>
-                <span className="font-bold text-slate-900">{statusQuery.data.level}</span>
-              </div>
-              <div className="flex justify-between items-center pt-1">
-                <span className="text-slate-500">STAGE STATUS:</span>
-                <span className="font-bold text-blue-700 uppercase tracking-wider">
-                  {statusQuery.data.status}
-                </span>
-              </div>
-            </div>
-          )}
+      <form onSubmit={submit} className="card card-pad mt-6 grid gap-5 sm:grid-cols-[1fr_12rem]">
+        <Field label="Application number" htmlFor="appNo" hint="For example ADA/INT/R/2026/0001">
+          <input id="appNo" className="field mono" value={appNo} onChange={(e) => setAppNo(e.target.value.toUpperCase())} required autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field label="Date of birth" htmlFor="dob">
+          <input id="dob" type="date" className="field" value={dob} onChange={(e) => setDob(e.target.value)} required />
+        </Field>
+        <div className="sm:col-span-2">
+          <button type="submit" className="btn" disabled={result.isFetching}>
+            {result.isFetching ? 'Looking up…' : 'Check status'}
+          </button>
         </div>
-      </main>
+      </form>
 
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        Aeronautical Development Agency · P.B. No. 1718, Vimanapura Post, Bengaluru 560017
-      </footer>
-    </div>
+      <div className="mt-6">
+        {result.isError && (
+          <ErrorNote>
+            {notFound
+              ? 'No application matches that number and date of birth. Check the number exactly as it appears on your confirmation, and the date of birth you entered in the form.'
+              : (result.error as Error).message}
+          </ErrorNote>
+        )}
+        {notFound && (
+          <p className="mt-3 text-sm text-muted">
+            Not submitted yet? <Link to="/login" className="text-ada underline">Open your application</Link> with your code and email.
+          </p>
+        )}
+        {result.data && (
+          <section className="card card-pad space-y-6" aria-live="polite">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="mono text-sm text-muted">{result.data.applicationNo}</p>
+                <h2 className="mt-0.5 text-xl font-semibold">{result.data.candidateName}</h2>
+              </div>
+              <StatusBadge status={result.data.status} />
+            </div>
+            <RouteBar status={result.data.status} />
+            <Facts
+              items={[
+                ['Level', result.data.level === 'UG' ? 'Undergraduate' : 'Postgraduate'],
+                ['Submitted', formatDate(result.data.submittedAt)],
+              ]}
+            />
+            <p className="text-sm text-muted">
+              For details, documents or to respond to an offer, <Link to="/login" className="text-ada underline">sign in to your application</Link>.
+            </p>
+          </section>
+        )}
+      </div>
+    </PublicShell>
   );
 };

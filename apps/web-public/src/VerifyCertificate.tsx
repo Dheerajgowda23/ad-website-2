@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Navbar } from './Navbar.js';
 import { api, ApiError } from './api.js';
+import { ErrorNote, Facts, Field, PublicShell, formatDate } from './ui.js';
 
 interface CertificateResult {
   valid: boolean;
@@ -17,117 +17,77 @@ interface CertificateResult {
   endDate: string | null;
 }
 
+/** For colleges and employers: is this ADA training certificate genuine? */
 export const VerifyCertificatePage = () => {
-  const [searchParams] = useSearchParams();
-  const initialSerial = searchParams.get('serial') || '';
+  const [params] = useSearchParams();
+  const initial = params.get('serial')?.trim() ?? '';
+  const [serial, setSerial] = useState(initial);
+  const [search, setSearch] = useState(initial);
 
-  const [serialNo, setSerialNo] = useState(initialSerial);
-  const [searchSerial, setSearchSerial] = useState(initialSerial);
-
-  const certQuery = useQuery<CertificateResult>({
-    queryKey: ['verifyCertificate', searchSerial],
-    queryFn: () =>
-      api<CertificateResult>(
-        `/api/public/info/certificates/verify/${encodeURIComponent(searchSerial)}`,
-      ),
-    enabled: Boolean(searchSerial),
+  const cert = useQuery<CertificateResult>({
+    queryKey: ['verifyCertificate', search],
+    queryFn: () => api(`/api/public/info/certificates/verify/${encodeURIComponent(search)}`),
+    enabled: Boolean(search),
     retry: false,
   });
 
-  const handleVerify = (e: React.FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (serialNo.trim()) {
-      setSearchSerial(serialNo.trim());
-    }
+    if (serial.trim()) setSearch(serial.trim().toUpperCase());
   };
 
+  const notFound = cert.error instanceof ApiError && cert.error.status === 404;
+
   return (
-    <div className="min-h-screen blueprint-bg text-slate-800 flex flex-col font-sans">
-      <Navbar />
+    <PublicShell width="max-w-2xl">
+      <h1 className="text-3xl font-bold tracking-tight">Verify a certificate</h1>
+      <p className="mt-2 text-[15px] text-ink-soft">
+        Enter the serial number printed on an ADA training certificate, or scan its QR code, to confirm it was issued by ADA.
+      </p>
 
-      <main className="mx-auto max-w-xl flex-1 px-6 py-12 w-full space-y-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="text-center">
-            <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-blue-700 font-bold block mb-1">
-              // CREDENTIAL INTEGRITY
-            </span>
-            <h1 className="text-2xl font-bold text-slate-900">Public Certificate Verification</h1>
-            <p className="mt-2 text-xs text-slate-500">
-              Verify the digital authenticity and cryptographic checksum of an official ADA Training Certificate.
-            </p>
-          </div>
+      <form onSubmit={submit} className="card card-pad mt-6 flex flex-wrap items-end gap-4">
+        <Field label="Certificate serial number" htmlFor="serial" hint="For example ADA/CERT/2026/0001" className="min-w-64 flex-1">
+          <input id="serial" className="field mono" value={serial} onChange={(e) => setSerial(e.target.value.toUpperCase())} required autoComplete="off" spellCheck={false} />
+        </Field>
+        <button type="submit" className="btn mb-5" disabled={cert.isFetching}>
+          {cert.isFetching ? 'Checking…' : 'Verify'}
+        </button>
+      </form>
 
-          <form onSubmit={handleVerify} className="mt-6 space-y-4">
-            <div>
-              <label className="label">Certificate Serial Number</label>
-              <input
-                type="text"
-                placeholder="ADA-CERT-2026-0001"
-                value={serialNo}
-                onChange={(e) => setSerialNo(e.target.value.toUpperCase())}
-                required
-                className="field font-mono"
+      <div className="mt-6" aria-live="polite">
+        {cert.isError && (
+          <ErrorNote>
+            {notFound
+              ? 'No valid ADA certificate has this serial number. Check it against the certificate; if it is correct, the certificate is not genuine or has been withdrawn.'
+              : (cert.error as Error).message}
+          </ErrorNote>
+        )}
+        {cert.data && (
+          <section className="rounded-lg border border-emerald-300 bg-white">
+            <div className="flex items-center gap-3 border-b border-emerald-200 bg-emerald-50 px-6 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white" aria-hidden="true">
+                ✓
+              </span>
+              <div>
+                <h2 className="font-semibold text-emerald-900">Genuine ADA certificate</h2>
+                <p className="mono text-sm text-emerald-800">{cert.data.serialNo}</p>
+              </div>
+            </div>
+            <div className="p-6">
+              <Facts
+                items={[
+                  ['Awarded to', cert.data.traineeName],
+                  ['Course', [cert.data.degree, cert.data.discipline].filter(Boolean).join(', ')],
+                  ['Project', cert.data.topic],
+                  ['Period', cert.data.startDate ? `${formatDate(cert.data.startDate)} to ${formatDate(cert.data.endDate)}` : null],
+                  ['Issued', formatDate(cert.data.issuedAt)],
+                  ['Issued by', 'Aeronautical Development Agency, Bengaluru'],
+                ]}
               />
             </div>
-
-            <button
-              type="submit"
-              disabled={certQuery.isFetching}
-              className="btn mt-2"
-            >
-              {certQuery.isFetching ? 'Verifying Signature…' : 'Validate Certificate →'}
-            </button>
-          </form>
-
-          {certQuery.isLoading && (
-            <div className="mt-6 text-center text-xs font-mono text-blue-600 animate-pulse">
-              [Checking cryptographic registry]...
-            </div>
-          )}
-
-          {certQuery.isError && (
-            <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-xs font-mono text-red-700">
-              [VERIFICATION_FAILED]: {(certQuery.error as ApiError).message || 'Certificate serial number not recognized.'}
-            </div>
-          )}
-
-          {certQuery.isSuccess && certQuery.data && (
-            <div className="mt-8 rounded-lg border border-emerald-300 bg-emerald-50/50 p-5 space-y-3 font-mono text-xs text-slate-800">
-              <div className="flex items-center gap-2 text-emerald-700 font-bold uppercase tracking-wider text-[11px] pb-2 border-b border-emerald-200">
-                <span>✓</span> Official ADA Certificate Validated
-              </div>
-              <div className="flex justify-between border-b border-emerald-100 pb-2">
-                <span className="text-slate-500">SERIAL NO:</span>
-                <span className="font-bold text-slate-900">{certQuery.data.serialNo}</span>
-              </div>
-              <div className="flex justify-between border-b border-emerald-100 pb-2">
-                <span className="text-slate-500">RECIPIENT:</span>
-                <span className="font-bold text-slate-900">{certQuery.data.traineeName}</span>
-              </div>
-              <div className="flex justify-between border-b border-emerald-100 pb-2">
-                <span className="text-slate-500">LABORATORY:</span>
-                <span className="font-bold text-slate-900">{certQuery.data.lab}</span>
-              </div>
-              {certQuery.data.topic && (
-                <div className="flex justify-between border-b border-emerald-100 pb-2">
-                  <span className="text-slate-500">TOPIC:</span>
-                  <span className="font-bold text-slate-900 text-right max-w-[240px]">{certQuery.data.topic}</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-1">
-                <span className="text-slate-500">ISSUED DATE:</span>
-                <span className="font-bold text-blue-700">
-                  {new Date(certQuery.data.issuedAt).toLocaleDateString()}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-      </main>
-
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        Aeronautical Development Agency · P.B. No. 1718, Vimanapura Post, Bengaluru 560017
-      </footer>
-    </div>
+          </section>
+        )}
+      </div>
+    </PublicShell>
   );
 };

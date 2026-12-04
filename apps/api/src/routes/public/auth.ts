@@ -11,18 +11,31 @@ import {
   studentLogoutAudit,
 } from '../../services/public-auth.service.js';
 
+// Students often share a college network address, so per-IP limits stay
+// generous: a code has ~34 random bits plus a checksum, so guessing is not a
+// practical attack. The tight limit is per mailbox, on sending codes.
 const redeemLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  limit: 5,
+  limit: 100,
   skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in a few minutes.' } },
 });
 
+const otpEmailLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 5,
+  keyGenerator: (req) => `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+  skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many codes sent to this address. Try again in 10 minutes.' } },
+});
+
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  limit: 10,
+  limit: 200,
   skip: () => process.env.NODE_ENV === 'test' || process.env.PORTAL_ENV === 'test',
   standardHeaders: 'draft-7',
   legacyHeaders: false,
@@ -50,7 +63,7 @@ export const publicAuthRouter = (deps: AppDeps): Router => {
     res.json(result);
   });
 
-  router.post('/otp/request', otpLimiter, async (req, res) => {
+  router.post('/otp/request', otpLimiter, otpEmailLimiter, async (req, res) => {
     const body = studentOtpRequestSchema.parse(req.body);
     const challenge = await requestStudentOtp(
       { prisma: requirePrisma(), env: deps.env },

@@ -48,12 +48,15 @@ export const redeemReferralCode = async (
     include: { sponsor: true, lab: true },
   });
 
+  // A code that already opened an application stays the student's way back in
+  // (to resume, answer a correction, accept the offer, fetch the certificate),
+  // even after the 45-day window: the email OTP below only goes to the address
+  // that claimed it, so the code alone still opens nothing.
+  const returning = record !== null && record.boundStudentEmail !== null;
   if (
     !record ||
     record.revokedAt !== null ||
-    record.usedByApplicationId !== null ||
-    record.boundStudentEmail !== null ||
-    record.expiresAt.getTime() < Date.now() ||
+    (!returning && record.expiresAt.getTime() < Date.now()) ||
     // Handoff M11: an external DRDO sponsor's code is inert until Admin & HR
     // verify the employee. Same generic error, so the queue leaks nothing.
     record.sponsor.verificationStatus !== 'VERIFIED'
@@ -88,12 +91,13 @@ export const requestStudentOtp = async (
   if (!token || typeof token.ref !== 'string') throw invalidCode();
 
   const record = await deps.prisma.referralCode.findUnique({ where: { id: token.ref } });
+  // A claimed code only ever sends its OTP to the address that claimed it.
+  const returning = record !== null && record.boundStudentEmail !== null;
   if (
     !record ||
     record.revokedAt !== null ||
-    record.usedByApplicationId !== null ||
-    record.expiresAt.getTime() < Date.now() ||
-    (record.boundStudentEmail !== null && record.boundStudentEmail !== input.email)
+    (!returning && record.expiresAt.getTime() < Date.now()) ||
+    (returning && record.boundStudentEmail !== input.email.trim().toLowerCase())
   ) {
     throw invalidCode();
   }

@@ -51,6 +51,9 @@ import {
   notifySponsorReminder,
 } from '../../services/notification.service.js';
 
+/** What Security checks at the reporting desk (Annexure II, items 1 and 5). */
+const REPORTING_DOCUMENTS: string[] = ['POLICE_CLEARANCE', 'ID_PROOF', 'UNDERTAKING'];
+
 const bulkActionSchema = z.object({
   action: z.enum(['RETURN', 'REJECT', 'REMIND']),
   ids: z.array(z.string().min(1)).min(1).max(100),
@@ -270,10 +273,13 @@ export const caseworkRouter = (deps: AppDeps): Router => {
     '/applications/:id/documents/:documentId/download',
     async (req, res, next) => {
       try {
-        // Screening staff, and committee members for the packets they review
-        // (the scope middleware above has already limited which packets).
+        // Screening staff, and committee members for the packets they review;
+        // Security only the reporting-day documents it must check. The scope
+        // middleware above has already limited which packets.
         const role = res.locals.role as Parameters<typeof hasPermission>[0];
-        if (!hasPermission(role, 'screening:read') && !hasPermission(role, 'committee:read')) {
+        const readsAll = hasPermission(role, 'screening:read') || hasPermission(role, 'committee:read');
+        const readsReporting = hasPermission(role, 'document:verify');
+        if (!readsAll && !readsReporting) {
           throw new ApiError(403, 'FORBIDDEN', 'You do not have access to student documents');
         }
         if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
@@ -284,6 +290,9 @@ export const caseworkRouter = (deps: AppDeps): Router => {
           where: { id: documentId, applicationId, deletedAt: null },
         });
         if (!document) throw badRequest('DOCUMENT_NOT_FOUND', 'No such document on this application');
+        if (!readsAll && !REPORTING_DOCUMENTS.includes(document.kind)) {
+          throw new ApiError(403, 'FORBIDDEN', 'Security can open only the reporting-day documents');
+        }
 
         const file = await deps.prisma.fileObject.findFirst({
           where: { id: document.fileId, deletedAt: null },
@@ -410,7 +419,9 @@ export const caseworkRouter = (deps: AppDeps): Router => {
       });
       if (!app || !app.certificate) throw badRequest('NOT_FOUND', 'Certificate not found for application');
 
-      const hostOrigin = deps.env?.INTERNAL_APP_ORIGIN ?? `${req.protocol}://${req.get('host')}`;
+      // The QR is read by outsiders (colleges, employers), so it must point at the
+      // public verifier, never at the intranet address.
+      const hostOrigin = deps.env.PUBLIC_APP_ORIGIN;
       const verifyUrl = `${hostOrigin}/verify?serial=${encodeURIComponent(app.certificate.serialNo)}`;
 
       const pdfBytes = await generateCertificatePdf({

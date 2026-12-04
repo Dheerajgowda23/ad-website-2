@@ -830,10 +830,21 @@ export const loadDetailedStudentApplication = async (
 
   if (!row) throw notFound('APPLICATION_NOT_FOUND', 'Application not found');
 
+  // What Admin & HR or the Director wrote to the student, shown only while it
+  // still applies (a stale correction note must not linger after resubmission).
+  const staffNote =
+    row.status === 'RETURNED_FOR_CORRECTION' || row.status === 'REJECTED_ELIGIBILITY' || row.status === 'REJECTED'
+      ? row.rejectionReasonCode
+      : row.status === 'CANCELLED'
+        ? row.cancellationReason
+        : null;
+
   return {
     id: row.id,
     applicationNo: row.applicationNo,
     status: row.status,
+    staffNote,
+    entryChannel: row.entryChannel,
     level: row.level,
     intakeYear: row.intakeYear,
     lab: { code: row.lab.code, name: row.lab.name },
@@ -899,10 +910,13 @@ export const loadDetailedStudentApplication = async (
       : null,
     revisions: row.revisions,
     revision: row.revision,
+    submittedAt: row.submittedAt,
     editable: isEditable(row.status) || row.status === 'IN_PROGRESS',
     locked: isLocked(row.status),
     lockNotice: isLocked(row.status)
-      ? 'Editing is closed. Admin & HR has started screening this packet.'
+      ? row.status === 'HR_SCREENING'
+        ? 'Admin & HR has started screening, so the application can no longer be changed.'
+        : 'The application can no longer be changed.'
       : null,
     permissions: permissionsForRole('STUDENT'),
   };

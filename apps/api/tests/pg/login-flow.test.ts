@@ -333,13 +333,30 @@ describe('public zone: referral redemption and email OTP against Postgres', () =
     expect(anonymous.status).toBe(401);
   });
 
-  it('refuses a code that has already been used', async () => {
-    const response = await request(publicApp)
-      .post('/api/public/auth/redeem')
-      .send({ code: fx.validCode });
+  it('lets the student back in with the same code and email, and nobody else', async () => {
+    // Days later, a fresh browser: the used code still opens the door...
+    const returning = request.agent(publicApp);
+    const redeem = await returning.post('/api/public/auth/redeem').send({ code: fx.validCode });
+    expect(redeem.status).toBe(200);
 
-    expect(response.status).toBe(401);
-    expect(response.body.error.code).toBe('INVALID_CODE');
+    // ...but a different email gets the same generic refusal as a bad code.
+    const stranger = await returning
+      .post('/api/public/auth/otp/request')
+      .send({ referralToken: redeem.body.referralToken, email: 'someone-else@college.edu.in' });
+    expect(stranger.status).toBe(401);
+    expect(stranger.body.error.code).toBe('INVALID_CODE');
+
+    // The claiming email resumes the same application; no second one is created.
+    const otp = await returning
+      .post('/api/public/auth/otp/request')
+      .send({ referralToken: redeem.body.referralToken, email: studentEmail })
+      .expect(202);
+    const verify = await returning
+      .post('/api/public/auth/otp/verify')
+      .send({ challengeId: otp.body.challengeId, code: otp.body.devCode })
+      .expect(200);
+    expect(verify.body.resumed).toBe(true);
+    expect(await owner.application.count({ where: { student: { email: studentEmail } } })).toBe(1);
   });
 
   it('cannot read staff tables with the public role', async () => {
