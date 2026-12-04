@@ -15,7 +15,8 @@
     "db:studio": "prisma studio --port 5556 --browser none",
     "totp": "node --import tsx src/scripts/totp-code.ts",
     "totp:enroll": "node --import tsx src/scripts/enroll-totp.ts",
-    "issue-code": "node --import tsx src/scripts/issue-code.ts"
+    "issue-code": "node --import tsx src/scripts/issue-code.ts",
+    "create-admin": "node --import tsx src/scripts/create-admin.ts"
   },
   "dependencies": {
     "@ada/shared": "*",
