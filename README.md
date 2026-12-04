@@ -9,6 +9,10 @@ zone-split login (M2), the referral → application → screening → seat → r
 pipeline (M3–M5), and PDF documents, notifications, feature flags and CSV export (M6). See the
 CODE-HANDOFF contract for the milestone list.
 
+**Start with [`HANDOFF.md`](HANDOFF.md)** for the complete explanation: the paper process, the
+online process, the role-by-role flow, the data model, and the gap list. The one-page office
+version is [`docs/OFFICE-RUNBOOK.md`](docs/OFFICE-RUNBOOK.md).
+
 ```
 apps/api            Express 5 + TypeScript, ZONE=public|internal, Prisma 6
 apps/web-public     React 19 + Vite build for the internet (port 5173)
