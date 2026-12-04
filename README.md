@@ -150,9 +150,11 @@ installation guide in PDF/DOCX:
 
 On the intranet PC: `scripts/install.ps1` (Windows) or `scripts/install.sh` (Linux). Nothing is
 downloaded or built there, and the PC needs no Node.js, npm or PostgreSQL — they are inside the image.
-The only runtime a bare PC needs is Docker, whose Windows/Ubuntu installers travel in
-`intranet-bundle/prerequisites/` (`scripts/fetch-prerequisites.sh` fills them in on a connected
-machine). Full instructions: `intranet-bundle/docs/ADA-Portal-Intranet-Installation-Guide.pdf`.
+The only runtime a bare PC needs is Docker. The build machine keeps the Windows/Ubuntu installers
+in `intranet-bundle/prerequisites/` (`scripts/fetch-prerequisites.sh` fills them in on a connected
+machine), but the release zip does not include them — carry the Docker installer separately if the
+target PC does not already have Docker. Full instructions:
+`intranet-bundle/docs/ADA-Portal-Intranet-Installation-Guide.pdf`.
 The remaining functional gaps are listed in `intranet-bundle/docs/GAP-ANALYSIS.md`.
 
 ## Email
