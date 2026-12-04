@@ -94,6 +94,20 @@ export async function notifyReferralIssued(
   });
 }
 
+/** Receipt register: the college letter was received, so the student gets the code directly. */
+export async function notifyPostalInvite(
+  deps: { prisma: PrismaClient },
+  studentEmail: string,
+  code: string,
+  level: string,
+  receiptNo: string,
+) {
+  return queueNotification(deps, {
+    to: studentEmail,
+    template: `POSTAL_INVITE: ADA has received your college recommendation letter (receipt ${receiptNo}). Use code ${code} on the ADA internship portal to complete your ${level} application.`,
+  });
+}
+
 export async function notifyApplicationSubmitted(
   deps: { prisma: PrismaClient },
   applicationId: string,

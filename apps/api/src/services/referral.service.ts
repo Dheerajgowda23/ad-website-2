@@ -23,6 +23,14 @@ export interface IssuedReferralResult {
   quotaRemaining: number;
 }
 
+export interface ReceiptDetails {
+  receivedOn: string;
+  collegeName: string;
+  letterRefNo: string;
+  letterDate?: string | null;
+  remarks?: string | null;
+}
+
 export const createReferralCode = async (
   deps: { prisma: PrismaClient; env: Env },
   input: {
@@ -31,8 +39,11 @@ export const createReferralCode = async (
     studentName: string;
     studentEmail: string;
     ip: string | null;
+    /** Present only for an Admin & HR receipt-register entry (POSTAL channel). */
+    receipt?: ReceiptDetails;
   },
-): Promise<IssuedReferralResult> => {
+): Promise<IssuedReferralResult & { receiptNo?: string }> => {
+  const postal = input.receipt !== undefined;
   const user = await deps.prisma.user.findUnique({
     where: { id: input.userId },
     include: {
@@ -68,7 +79,18 @@ export const createReferralCode = async (
     });
   }
 
-  if (sponsor.quotaUsed >= SPONSOR_QUOTA_PER_YEAR) {
+  // The quota is per calendar year: a new year starts the count again.
+  if (sponsor.quotaYear !== currentYear) {
+    sponsor = await deps.prisma.sponsor.update({
+      where: { id: sponsor.id },
+      data: { quotaYear: currentYear, quotaUsed: 0 },
+      include: { lab: true },
+    });
+  }
+
+  // Receipt-register codes are Admin & HR processing a college letter, not a
+  // personal referral, so they do not count against the employee quota.
+  if (!postal && sponsor.quotaUsed >= SPONSOR_QUOTA_PER_YEAR) {
     throw forbidden(
       'QUOTA_EXCEEDED',
       `Annual referral quota of ${SPONSOR_QUOTA_PER_YEAR} codes for ${currentYear} has been reached.`,
@@ -98,18 +120,45 @@ export const createReferralCode = async (
         expiresAt,
         issuedBy: user.id,
         issuedZone: 'internal',
+        entryChannel: postal ? 'POSTAL' : 'REFERRED',
       },
     });
 
-    const updatedSponsor = await tx.sponsor.update({
-      where: { id: sponsor.id },
-      data: { quotaUsed: { increment: 1 } },
-    });
+    const updatedSponsor = postal
+      ? sponsor
+      : await tx.sponsor.update({
+          where: { id: sponsor.id },
+          data: { quotaUsed: { increment: 1 } },
+        });
+
+    let receiptNo: string | undefined;
+    if (input.receipt) {
+      // Register numbers are per year; the unique index is the backstop on a race.
+      const countThisYear = await tx.receiptEntry.count({
+        where: { receiptNo: { startsWith: `ADA/RR/${currentYear}/` } },
+      });
+      receiptNo = `ADA/RR/${currentYear}/${String(countThisYear + 1).padStart(4, '0')}`;
+      await tx.receiptEntry.create({
+        data: {
+          receiptNo,
+          receivedOn: new Date(input.receipt.receivedOn),
+          collegeName: input.receipt.collegeName,
+          letterRefNo: input.receipt.letterRefNo,
+          letterDate: input.receipt.letterDate ? new Date(input.receipt.letterDate) : null,
+          studentName: input.studentName,
+          studentEmail: input.studentEmail,
+          level: input.level,
+          remarks: input.receipt.remarks ?? null,
+          referralCodeId: created.id,
+          recordedBy: user.id,
+        },
+      });
+    }
 
     await writeAudit(tx as unknown as PrismaClient, {
       actorId: user.id,
       actorRole: user.role,
-      action: 'REFERRAL_CREATED',
+      action: postal ? 'RECEIPT_REGISTERED' : 'REFERRAL_CREATED',
       entity: 'referral_code',
       entityId: created.id,
       after: {
@@ -118,15 +167,17 @@ export const createReferralCode = async (
         studentName: input.studentName,
         studentEmail: input.studentEmail,
         expiresAt,
+        ...(postal ? { receiptNo, collegeName: input.receipt?.collegeName, letterRefNo: input.receipt?.letterRefNo } : {}),
       },
       ip: input.ip,
       zone: 'internal',
     });
 
-    return { created, updatedSponsor };
+    return { created, updatedSponsor, receiptNo };
   });
 
   return {
+    ...(result.receiptNo ? { receiptNo: result.receiptNo } : {}),
     code: formattedCode, // Displayed exactly once to sponsor!
     codePrefix: prefix,
     level: input.level,
@@ -247,7 +298,8 @@ export const revokeReferralCode = async (
       },
     });
 
-    if (referral.sponsor.quotaUsed > 0) {
+    // Postal codes never consumed quota, so revoking one must not refund any.
+    if (referral.entryChannel === 'REFERRED' && referral.sponsor.quotaUsed > 0) {
       await tx.sponsor.update({
         where: { id: referral.sponsorId },
         data: { quotaUsed: { decrement: 1 } },
@@ -267,6 +319,45 @@ export const revokeReferralCode = async (
   });
 
   return { ok: true, message: 'Referral code revoked' };
+};
+
+/** The receipt register, newest first, with where each student has got to. */
+export const listReceiptRegister = async (deps: { prisma: PrismaClient }) => {
+  const rows = await deps.prisma.receiptEntry.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    include: {
+      referralCode: {
+        select: {
+          id: true,
+          codePrefix: true,
+          expiresAt: true,
+          revokedAt: true,
+          boundStudentEmail: true,
+          application: { select: { id: true, applicationNo: true, status: true } },
+        },
+      },
+    },
+  });
+  const now = Date.now();
+  return {
+    receipts: rows.map(({ referralCode: c, ...r }) => ({
+      ...r,
+      codeId: c.id,
+      codePrefix: c.codePrefix,
+      codeState: c.revokedAt
+        ? 'REVOKED'
+        : c.application
+          ? 'USED'
+          : c.expiresAt.getTime() < now
+            ? 'EXPIRED'
+            : c.boundStudentEmail
+              ? 'BOUND'
+              : 'ACTIVE',
+      expiresAt: c.expiresAt,
+      application: c.application,
+    })),
+  };
 };
 
 export const getReferralAnomalyReport = async (deps: { prisma: PrismaClient }) => {

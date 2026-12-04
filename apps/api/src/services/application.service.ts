@@ -153,7 +153,7 @@ export const submitStudentApplication = async (
           SELECT nextval('application_no_seq')::text AS nextval
         `;
         const seqNum = Number(seqResult[0]?.nextval ?? '1');
-        const candidate = formatApplicationNo('REFERRED', application.intakeYear, seqNum);
+        const candidate = formatApplicationNo(application.entryChannel, application.intakeYear, seqNum);
         const exists = await tx.application.findUnique({
           where: { applicationNo: candidate },
           select: { id: true },

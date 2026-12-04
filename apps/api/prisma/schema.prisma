@@ -250,15 +250,44 @@ model ReferralCode {
   revokedReason       String?   @map("revoked_reason")
   issuedBy            String?   @map("issued_by")
   issuedZone          Zone      @default(internal) @map("issued_zone")
+  /// REFERRED: issued by an ADA employee. POSTAL: issued by Admin & HR against a
+  /// college recommendation letter entered in the receipt register (Annexure IV, 1).
+  entryChannel        EntryChannel @default(REFERRED) @map("entry_channel")
   emailSentAt         DateTime? @map("email_sent_at")
   createdAt           DateTime  @default(now()) @map("created_at")
 
   sponsor Sponsor      @relation(fields: [sponsorId], references: [id])
   lab     Lab          @relation(fields: [labId], references: [id])
   application Application?
+  receipt ReceiptEntry?
 
   @@index([expiresAt])
   @@map("referral_codes")
+}
+
+/// Admin & HR receipt register: one row per college recommendation letter
+/// received for a student with no ADA employee referrer. Each row mints one
+/// POSTAL referral code so the student enters the same online pipeline.
+model ReceiptEntry {
+  id             String    @id @default(cuid())
+  /// ADA/RR/<year>/<0001>
+  receiptNo      String    @unique @map("receipt_no")
+  receivedOn     DateTime  @db.Date @map("received_on")
+  collegeName    String    @map("college_name")
+  letterRefNo    String    @map("letter_ref_no")
+  letterDate     DateTime? @db.Date @map("letter_date")
+  studentName    String    @map("student_name")
+  studentEmail   String    @map("student_email")
+  level          Level
+  remarks        String?
+  referralCodeId String    @unique @map("referral_code_id")
+  recordedBy     String    @map("recorded_by")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  referralCode ReferralCode @relation(fields: [referralCodeId], references: [id])
+
+  @@index([receivedOn])
+  @@map("receipt_register")
 }
 
 // ---------------------------------------------------------------------------

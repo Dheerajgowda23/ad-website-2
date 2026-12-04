@@ -3,14 +3,15 @@ import type { AppDeps } from '../../types.js';
 import { ApiError } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { requireFeatureFlag } from '../../middleware/feature-flag.js';
-import { createReferralSchema, revokeReferralSchema } from '@ada/shared';
+import { createReferralSchema, receiptEntrySchema, revokeReferralSchema } from '@ada/shared';
 import {
   createReferralCode,
   listSponsorReferrals,
+  listReceiptRegister,
   revokeReferralCode,
   getReferralAnomalyReport,
 } from '../../services/referral.service.js';
-import { notifyReferralIssued } from '../../services/notification.service.js';
+import { notifyPostalInvite, notifyReferralIssued } from '../../services/notification.service.js';
 
 export const referralsRouter = (deps: AppDeps): Router => {
   const router = Router();
@@ -48,6 +49,45 @@ export const referralsRouter = (deps: AppDeps): Router => {
       }
     },
   );
+
+  // Admin & HR receipt register: record a college letter received by post and
+  // issue a POSTAL code for that student (no ADA employee referrer needed).
+  router.get('/receipts', requirePermission(deps, 'receipt:register'), async (_req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      res.json(await listReceiptRegister({ prisma: deps.prisma }));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/receipts', requirePermission(deps, 'receipt:register'), async (req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      const parsed = receiptEntrySchema.parse(req.body);
+      const result = await createReferralCode(
+        { prisma: deps.prisma, env: deps.env },
+        {
+          userId: String(res.locals.userId ?? ''),
+          level: parsed.level,
+          studentName: parsed.studentName,
+          studentEmail: parsed.studentEmail,
+          ip: req.ip ?? null,
+          receipt: {
+            receivedOn: parsed.receivedOn,
+            collegeName: parsed.collegeName,
+            letterRefNo: parsed.letterRefNo,
+            letterDate: parsed.letterDate,
+            remarks: parsed.remarks,
+          },
+        },
+      );
+      await notifyPostalInvite({ prisma: deps.prisma }, parsed.studentEmail, result.code, parsed.level, result.receiptNo ?? '');
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // List sponsor's own referrals
   router.get('/my', requirePermission(deps, 'referral:read:own'), async (_req, res, next) => {

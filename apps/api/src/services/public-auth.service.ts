@@ -65,7 +65,10 @@ export const redeemReferralCode = async (
 
   return {
     referral: {
-      sponsorName: record.sponsor.fullName,
+      // A receipt-register code was issued by Admin & HR on the college's letter,
+      // not referred by that staff member personally.
+      sponsorName:
+        record.entryChannel === 'POSTAL' ? 'Admin & HR (college recommendation received)' : record.sponsor.fullName,
       labName: record.lab.name,
       labCode: record.lab.code,
       level: record.level,
@@ -190,7 +193,7 @@ export const verifyStudentOtp = async (
 
     const application = await tx.application.create({
       data: {
-        entryChannel: 'REFERRED',
+        entryChannel: record.entryChannel,
         referralCodeId: record.id,
         sponsorId: record.sponsorId,
         labId: record.labId,

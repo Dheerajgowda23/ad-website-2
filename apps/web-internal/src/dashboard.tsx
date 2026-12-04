@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ROLE_LABELS, type Permission, type Role, type Level } from '@ada/shared';
 import { api, ApiError } from './api.js';
+import { ReceiptRegister } from './ReceiptRegister.js';
 
 /** Mirrors SPONSOR_QUOTA_PER_YEAR in the referral service. */
 const SPONSOR_QUOTA_PER_YEAR = 3;
@@ -498,6 +499,14 @@ export const DashboardPage = () => {
                 Referral Manager
               </button>
             )}
+            {permissions.includes('receipt:register') && (
+              <button
+                onClick={() => setActiveTab('receipts')}
+                className={`px-3 py-1.5 rounded font-semibold transition ${activeTab === 'receipts' ? 'bg-teal-600 text-white' : 'text-slate-300 hover:text-white'}`}
+              >
+                Receipt Register
+              </button>
+            )}
             {permissions.includes('seat:read') && (
               <button
                 onClick={() => setActiveTab('ledger')}
@@ -943,6 +952,8 @@ export const DashboardPage = () => {
           </div>
         )}
 
+        {activeTab === 'receipts' && permissions.includes('receipt:register') && <ReceiptRegister />}
+
         {/* ==================================================================== */}
         {/* TAB 2: REFERRALS MANAGER (Sponsors & ADA Staff) */}
         {/* ==================================================================== */}
@@ -963,13 +974,15 @@ export const DashboardPage = () => {
                     {referralsQuery.data?.quotaUsed ?? 0} / {referralsQuery.data?.quotaLimit ?? 3}
                   </div>
                 </div>
-                <button
-                  onClick={() => setShowReferralModal(true)}
-                  disabled={(referralsQuery.data?.quotaUsed ?? 0) >= (referralsQuery.data?.quotaLimit ?? 3)}
-                  className="rounded-md bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-500 disabled:opacity-50"
-                >
-                  Issue Referral Code
-                </button>
+                {permissions.includes('referral:create') && (
+                  <button
+                    onClick={() => setShowReferralModal(true)}
+                    disabled={(referralsQuery.data?.quotaUsed ?? 0) >= (referralsQuery.data?.quotaLimit ?? 3)}
+                    className="rounded-md bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-500 disabled:opacity-50"
+                  >
+                    Issue Referral Code
+                  </button>
+                )}
               </div>
             </div>
 

@@ -9,6 +9,20 @@ export const createReferralSchema = z.object({
   studentEmail: emailSchema,
 });
 
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
+
+/** Admin & HR receipt register entry: a college recommendation letter received by post. */
+export const receiptEntrySchema = z.object({
+  receivedOn: isoDate,
+  collegeName: z.string().trim().min(2).max(200),
+  letterRefNo: z.string().trim().min(1).max(100),
+  letterDate: isoDate.optional().nullable(),
+  studentName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  studentEmail: emailSchema,
+  level: z.enum(['UG', 'PG']),
+  remarks: z.string().trim().max(500).optional().nullable(),
+});
+
 export const revokeReferralSchema = z.object({
   reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(300).optional(),
 });
@@ -192,6 +206,7 @@ export const certificateIssueSchema = z.object({
 });
 
 export type CreateReferralInput = z.infer<typeof createReferralSchema>;
+export type ReceiptEntryInput = z.infer<typeof receiptEntrySchema>;
 export type StudentDraftInput = z.infer<typeof studentDraftSchema>;
 export type StudentSubmitInput = z.infer<typeof studentSubmitSchema>;
 export type StudentEditInput = z.infer<typeof studentEditSchema>;
