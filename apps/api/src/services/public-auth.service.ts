@@ -260,7 +260,7 @@ export const verifyStudentOtp = async (
     student: {
       fullName: row.student.fullName,
       email: row.student.email,
-      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4),
+      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4, row.student.aadhaarFirst2),
     },
     revision: row.revision,
     // A fresh application is editable: the form milestone fills it in. The lock
@@ -297,7 +297,7 @@ export const loadStudentApplication = async (
     student: {
       fullName: row.student.fullName,
       email: row.student.email,
-      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4),
+      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4, row.student.aadhaarFirst2),
     },
     revision: row.revision,
     editable: isEditable(row.status) || row.status === 'IN_PROGRESS',

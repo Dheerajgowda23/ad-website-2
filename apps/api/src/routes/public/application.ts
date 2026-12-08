@@ -21,7 +21,9 @@ import {
 } from '../../services/application.service.js';
 import { downloadName } from '../../lib/storage.js';
 import {
+  generateCoveringLetterPdf,
   generateRecommendationLetterTemplatePdf,
+  generateUndertakingPdf,
   generateApplicationSummaryPdf,
   generateOfferLetterPdf,
   generateCertificatePdf,
@@ -161,9 +163,12 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
       );
 
       res.setHeader('Content-Type', file.mime || 'application/octet-stream');
+      // ?inline=1 previews the student's own upload in the browser (PDF viewer
+      // or photo); without it, it downloads as a file.
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${downloadName(document.kind, file.storageKey.split('/').pop() ?? 'document')}"`,
+        `${disposition}; filename="${downloadName(document.kind, file.storageKey.split('/').pop() ?? 'document')}"`,
       );
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -173,37 +178,119 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
     }
   });
 
+  // Pre-filled templates are generated from the saved application, so they
+  // are only issued once the details they print are actually there. The
+  // student portal saves the draft first, then opens the template.
+  const templateAppOrThrow = async (applicationId: string) => {
+    const app = await deps.prisma!.application.findUnique({
+      where: { id: applicationId },
+      include: { student: true, lab: true, sponsor: true },
+    });
+    if (!app) throw badRequest('NOT_FOUND', 'Application not found');
+    const required: [string, unknown][] = [
+      ['full name', app.student.fullName],
+      ['date of birth', app.student.dob],
+      ['father’s name', app.student.fatherName],
+      ['gender', app.student.gender],
+      ['mobile number', app.student.phone],
+      ['permanent address', app.student.permanentAddress],
+      ['college name', app.student.collegeName],
+      ['university name', app.student.universityName],
+      ['roll number', app.student.rollNumber],
+      ['college address', app.student.collegeAddress],
+      ['discipline', app.discipline],
+      ['branch code', app.branchCode],
+      ['degree', app.degree],
+      ['semester', app.semester],
+      ['year of study', app.yearOfStudy],
+      ['CGPA', app.cgpa],
+      ['duration', app.durationWeeks],
+      ['start date', app.startDate],
+      ['end date', app.endDate],
+      ['proposed project topic', app.topic],
+      ['Aadhaar first 2 digits', app.student.aadhaarFirst2],
+      ['Aadhaar last 4 digits', app.student.aadhaarLast4],
+    ];
+    const missing = required.filter(([, v]) => v === null || v === undefined || v === '').map(([label]) => label);
+    if (missing.length > 0) {
+      throw badRequest(
+        'TEMPLATE_DETAILS_INCOMPLETE',
+        `Fill every field before downloading the letter. Missing: ${missing.join(', ')}.`,
+      );
+    }
+    return app;
+  };
+
+  const templateData = (app: NonNullable<Awaited<ReturnType<typeof templateAppOrThrow>>>) => ({
+    studentName: app.student.fullName,
+    fatherName: app.student.fatherName,
+    dob: app.student.dob?.toISOString().slice(0, 10) ?? null,
+    collegeName: app.student.collegeName,
+    universityName: app.student.universityName,
+    rollNumber: app.student.rollNumber,
+    collegeAddress: app.student.collegeAddress,
+    phone: app.student.phone,
+    email: app.student.email,
+    permanentAddress: app.student.permanentAddress,
+    aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
+    degree: app.degree,
+    discipline: app.discipline,
+    semester: app.semester,
+    yearOfStudy: app.yearOfStudy,
+    cgpa: app.cgpa ? String(app.cgpa) : null,
+    level: app.level,
+    durationWeeks: app.durationWeeks,
+    startDate: app.startDate?.toISOString().slice(0, 10) ?? null,
+    endDate: app.endDate?.toISOString().slice(0, 10) ?? null,
+    topic: app.topic,
+    applicationNo: app.applicationNo,
+  });
+
   // Download pre-filled college recommendation letter PDF
   router.get('/documents/recommendation-template', async (_req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
-      const applicationId = String(res.locals.applicationId ?? '');
-      const app = await deps.prisma.application.findUnique({
-        where: { id: applicationId },
-        include: { student: true, lab: true, sponsor: true },
-      });
-      if (!app) throw badRequest('NOT_FOUND', 'Application not found');
-
-      const pdfBytes = await generateRecommendationLetterTemplatePdf({
-        studentName: app.student.fullName,
-        collegeName: app.student.collegeName || 'Accredited Institution',
-        degree: app.degree || 'Degree',
-        discipline: app.discipline || 'Engineering',
-        semester: app.semester || 6,
-        cgpa: app.cgpa ? String(app.cgpa) : 'N/A',
-        level: app.level,
-        labName: app.lab.name,
-        sponsorName: app.sponsor?.fullName ?? 'Employee',
-        durationWeeks: app.durationWeeks,
-        startDate: app.startDate ? app.startDate.toISOString().slice(0, 10) : null,
-        endDate: app.endDate ? app.endDate.toISOString().slice(0, 10) : null,
-        topic: app.topic,
-      });
-
+      const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
+      const pdfBytes = await generateRecommendationLetterTemplatePdf(templateData(app));
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
         `attachment; filename="ADA-College-Recommendation-${app.applicationNo || 'Template'}.pdf"`,
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Download the student's undertaking (Annexure-II terms), pre-filled for
+  // signature and countersignature by Principal/HOD.
+  router.get('/documents/undertaking-template', async (_req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
+      const pdfBytes = await generateUndertakingPdf(templateData(app));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="ADA-Undertaking-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Download the student's covering letter to the Director, pre-filled.
+  router.get('/documents/covering-letter-template', async (_req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
+      const pdfBytes = await generateCoveringLetterPdf(templateData(app));
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="ADA-Covering-Letter-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
       );
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
@@ -231,7 +318,7 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
         gender: app.student.gender,
         dob: app.student.dob ? app.student.dob.toISOString().slice(0, 10) : '',
         nationality: app.student.nationality,
-        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4),
+        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
         collegeName: app.student.collegeName || 'Accredited Institution',
         degree: app.degree || '',
         discipline: app.discipline || '',

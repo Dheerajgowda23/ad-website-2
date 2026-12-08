@@ -1,12 +1,22 @@
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFPage, PDFFont, rgb, StandardFonts } from 'pdf-lib';
 import QRCode from 'qrcode';
 
 export interface RecommendationTemplateData {
   studentName?: string | null;
+  fatherName?: string | null;
+  dob?: string | null;
   collegeName?: string | null;
+  universityName?: string | null;
+  rollNumber?: string | null;
+  collegeAddress?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  permanentAddress?: string | null;
+  aadhaarMasked?: string | null;
   degree?: string | null;
   discipline?: string | null;
   semester?: number | string | null;
+  yearOfStudy?: number | string | null;
   cgpa?: string | number | null;
   level?: string | null;
   labName?: string | null;
@@ -15,6 +25,7 @@ export interface RecommendationTemplateData {
   startDate?: string | null;
   endDate?: string | null;
   topic?: string | null;
+  applicationNo?: string | null;
 }
 
 export interface ApplicationSummaryData {
@@ -81,9 +92,100 @@ const DARK = rgb(0.1, 0.1, 0.1);
 const LIGHT_BG = rgb(0.96, 0.97, 0.99);
 const BORDER_COLOR = rgb(0.8, 0.85, 0.9);
 
+/* Letters in the exact formats ADA issues offline (shared by Admin & HR).
+ * pdf-lib has no word wrap, so these helpers wrap by measured text width. */
+
+type PdfFont = PDFFont;
+
+const wrapText = (text: string, font: PdfFont, size: number, maxWidth: number): string[] => {
+  const lines: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    const words = paragraph.split(/\s+/).filter(Boolean);
+    let line = '';
+    for (const word of words) {
+      const trial = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(trial, size) > maxWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = trial;
+      }
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+};
+
+const drawWrapped = (
+  page: PDFPage,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  font: PdfFont,
+  size: number,
+  lineHeight: number,
+  color = DARK,
+): number => {
+  let curY = y;
+  for (const line of wrapText(text, font, size, maxWidth)) {
+    page.drawText(line, { x, y: curY, size, font, color });
+    curY -= lineHeight;
+  }
+  return curY;
+};
+
+const drawTable = (
+  page: PDFPage,
+  rows: [string, string][],
+  x: number,
+  y: number,
+  totalWidth: number,
+  labelWidth: number,
+  font: PdfFont,
+  fontBold: PdfFont,
+): number => {
+  let curY = y;
+  for (const [label, value] of rows) {
+    const valueLines = value ? wrapText(value, font, 9, totalWidth - labelWidth - 12) : [''];
+    const rowH = Math.max(18, valueLines.length * 12 + 6);
+    page.drawRectangle({
+      x,
+      y: curY - rowH,
+      width: totalWidth,
+      height: rowH,
+      borderColor: BORDER_COLOR,
+      borderWidth: 0.7,
+    });
+    page.drawLine({
+      start: { x: x + labelWidth, y: curY },
+      end: { x: x + labelWidth, y: curY - rowH },
+      thickness: 0.7,
+      color: BORDER_COLOR,
+    });
+    page.drawText(label, { x: x + 6, y: curY - 13, size: 9, font: fontBold, color: DARK });
+    valueLines.forEach((line, i) => {
+      page.drawText(line, { x: x + labelWidth + 6, y: curY - 13 - i * 12, size: 9, font, color: DARK });
+    });
+    curY -= rowH;
+  }
+  return curY;
+};
+
+const fmtDateLong = (iso: string | null | undefined): string => {
+  if (!iso) return '______________';
+  const [y, m, d] = iso.split('-').map(Number);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${padNum(d ?? 0)} ${months[(m ?? 1) - 1]} ${y}`;
+};
+
+const padNum = (n: number): string => String(n).padStart(2, '0');
+
 /**
- * Pre-filled College Recommendation Letter (Annexure-II).
- * Student downloads this, gets it printed, signed and stamped by Principal/HoD, then uploads it.
+ * College recommendation letter, in ADA's shared format. Printed on college
+ * letterhead; the college fills the blank rows (ref no, faculty coordinator,
+ * college details) and signs with seal. Student details are pre-filled from
+ * the application — the portal only issues this once they are complete.
  */
 export async function generateRecommendationLetterTemplatePdf(
   data: RecommendationTemplateData,
@@ -93,155 +195,267 @@ export async function generateRecommendationLetterTemplatePdf(
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const fontOblique = await doc.embedFont(StandardFonts.HelveticaOblique);
-
+  const ink = rgb(0.1, 0.1, 0.1);
+  const L = 50;
+  const W = 495;
   let y = 800;
 
-  // Header
-  page.drawText('AERONAUTICAL DEVELOPMENT AGENCY', {
-    x: 130,
-    y,
-    size: 15,
-    font: fontBold,
-    color: NAVY,
+  page.drawText('To be Printed on College letter head and signed by principal/HOD /TPO of College/Institute', {
+    x: L, y, size: 9.5, font: fontOblique, color: ink,
   });
-  y -= 16;
-  page.drawText('Ministry of Defence, Government of India', {
-    x: 185,
-    y,
-    size: 10,
-    font,
-    color: SLATE,
-  });
-  y -= 14;
-  page.drawText('P.B. No. 1718, Vimanapura Post, Bengaluru - 560 017', {
-    x: 165,
-    y,
-    size: 9,
-    font,
-    color: SLATE,
-  });
-  y -= 25;
-
-  page.drawLine({
-    start: { x: 50, y },
-    end: { x: 545, y },
-    thickness: 1.5,
-    color: NAVY,
-  });
-  y -= 20;
-
-  // Title Box
-  page.drawRectangle({
-    x: 50,
-    y: y - 24,
-    width: 495,
-    height: 30,
-    color: LIGHT_BG,
-    borderColor: BORDER_COLOR,
-    borderWidth: 1,
-  });
-  page.drawText('ANNEXURE - II: COLLEGE RECOMMENDATION & BONAFIDE CERTIFICATE', {
-    x: 75,
-    y: y - 14,
-    size: 10.5,
-    font: fontBold,
-    color: NAVY,
-  });
-  y -= 45;
-
-  page.drawText(
-    '(To be printed on College Letterhead, signed with Seal by Principal / Head of Institution)',
-    { x: 90, y, size: 8.5, font: fontOblique, color: SLATE },
-  );
-  y -= 25;
-
-  // Student details section
-  page.drawText('PARTICULARS OF CANDIDATE', { x: 50, y, size: 10, font: fontBold, color: NAVY });
-  y -= 15;
-
-  const drawRow = (label: string, val: string | number | null | undefined, curY: number) => {
-    page.drawText(label, { x: 55, y: curY, size: 9, font: fontBold, color: DARK });
-    page.drawText(`:  ${val != null ? String(val) : 'N/A'}`, { x: 180, y: curY, size: 9, font, color: DARK });
-  };
-
-  drawRow('1. Full Name of Student', data.studentName, y);
-  y -= 18;
-  drawRow('2. College / Institution', data.collegeName, y);
-  y -= 18;
-  drawRow('3. Degree & Discipline', `${data.degree || 'Degree'} - ${data.discipline || 'Engineering'}`, y);
-  y -= 18;
-  drawRow('4. Current Semester / Year', `Semester ${data.semester ?? '—'} (${data.level || 'UG'})`, y);
-  y -= 18;
-  drawRow('5. Cumulative CGPA / %', data.cgpa, y);
-  y -= 18;
-  drawRow('6. DRDO Sponsoring Lab', `${data.labName || 'ADA'} (Ref: ${data.sponsorName || 'Employee'})`, y);
-  y -= 18;
-  drawRow('7. Proposed Duration', `${data.durationWeeks ?? 16} Weeks (${data.startDate || 'Tentative'} to ${data.endDate || 'Tentative'})`, y);
-  y -= 18;
-  drawRow('8. Area of Training / Topic', (data.topic || 'Aeronautical / Engineering Project Work').slice(0, 65), y);
+  y -= 28;
+  page.drawText('Ref No: ________________________', { x: L, y, size: 10, font, color: ink });
+  page.drawText('date', { x: 470, y, size: 10, font, color: ink });
   y -= 30;
 
-  // Institutional Endorsement
-  page.drawText('INSTITUTIONAL ENDORSEMENT & UNDERTAKING', { x: 50, y, size: 10, font: fontBold, color: NAVY });
+  for (const line of ['To', 'The Director', 'Aeronautical Development Agency', 'PBNo 1718', 'Vimanapura Post', 'Bangalore -560017']) {
+    page.drawText(line, { x: L, y, size: 10, font, color: ink });
+    y -= 14;
+  }
+  y -= 8;
+  page.drawText('Subject : Request for internship opportunity', { x: 90, y, size: 10, font: fontBold, color: ink });
+  y -= 24;
+  page.drawText('Respected Sir/Madam', { x: L, y, size: 10, font, color: ink });
+  y -= 22;
+
+  const levelText = data.level === 'PG' ? 'Post Graduate M.Tech' : 'Under graduate B.Tech';
+  const semYear = [data.semester ? `${data.semester} semester` : '', data.yearOfStudy ? `${data.yearOfStudy} year` : '']
+    .filter(Boolean)
+    .join('/');
+  y = drawWrapped(
+    page,
+    `We request an internship opportunity for our ${semYear || '________'} ${levelText} Students for internship scheme of Aeronautical development Agency which is part of the B Tech /MTech degree course of the institute.`,
+    L, y, W, font, 10, 14, ink,
+  );
+  y -= 8;
+  y = drawWrapped(
+    page,
+    `Shri/Ms ${data.studentName || '________________'} is a bonafide student of this college/university having a enrolment no. ${data.rollNumber || '________________'}. He/She is meritorious student and is eager to gain partial exposure in the defense related applications through an internship at your esteemed organization.`,
+    L, y, W, font, 10, 14, ink,
+  );
+  y -= 8;
+  const months = data.durationWeeks ? `${Math.round((data.durationWeeks / 52) * 12) || 1} months` : '________';
+  y = drawWrapped(
+    page,
+    `We request an internship from ${fmtDateLong(data.startDate)} to ${fmtDateLong(data.endDate)} ( ${data.durationWeeks ? `${data.durationWeeks} weeks / ${months}` : '________ months'} ). Below are the details of the student faculty coordinator of the college/institute.`,
+    L, y, W, font, 10, 14, ink,
+  );
+  y -= 14;
+
+  page.drawText('Student Details:', { x: L, y, size: 10.5, font: fontBold, color: ink });
+  y -= 6;
+  y = drawTable(page, [
+    ['Name', data.studentName || ''],
+    ['Course', [data.degree, data.discipline].filter(Boolean).join(' - ')],
+    ['College and ID Number', [data.collegeName, data.rollNumber].filter(Boolean).join('  |  ')],
+    ['Mobile Number', data.phone || ''],
+    ['Permanent Residential Address', data.permanentAddress || ''],
+    ['Aadhar No', data.aadhaarMasked || ''],
+    ['Email id', data.email || ''],
+  ], L, y, W, 175, font, fontBold);
   y -= 18;
 
-  const endorsementParagraphs = [
-    `1. This is to certify that Mr./Ms. ${data.studentName || 'the student'} is a bonafide regular student of ${data.collegeName || 'this college'}, pursuing ${data.degree || 'Degree'} in ${data.discipline || 'Engineering'}.`,
-    `2. The student has cleared all previous semester examinations with no pending backlogs and holds good moral character and conduct.`,
-    `3. The college / university has no objection to the student undergoing project work / internship training at Aeronautical Development Agency (ADA), Bengaluru.`,
-    `4. The college undertakes that the student will strictly abide by the security and confidentiality rules of ADA and will not demand any stipend, accommodation or transportation.`,
-    `5. The student will maintain 100% attendance during the approved period and follow all instructions of the designated ADA Project Guide.`,
-  ];
-
-  for (const p of endorsementParagraphs) {
-    page.drawText(p, { x: 55, y, size: 8.5, font, color: DARK, maxWidth: 485, lineHeight: 12 });
-    y -= 26;
-  }
-
-  y -= 15;
-
-  // Signatures Grid
-  const sigY = y;
-  page.drawRectangle({
-    x: 50,
-    y: sigY - 110,
-    width: 235,
-    height: 110,
-    borderColor: BORDER_COLOR,
-    borderWidth: 1,
-  });
-  page.drawRectangle({
-    x: 310,
-    y: sigY - 110,
-    width: 235,
-    height: 110,
-    borderColor: BORDER_COLOR,
-    borderWidth: 1,
-  });
-
-  page.drawText('Signature of Head of Department', { x: 70, y: sigY - 20, size: 8.5, font: fontBold, color: SLATE });
-  page.drawText('Name:', { x: 60, y: sigY - 50, size: 8, font, color: SLATE });
-  page.drawText('Department:', { x: 60, y: sigY - 70, size: 8, font, color: SLATE });
-  page.drawText('Date:', { x: 60, y: sigY - 90, size: 8, font, color: SLATE });
-
-  page.drawText('Signature of Principal / Head of Institution', { x: 320, y: sigY - 20, size: 8.5, font: fontBold, color: SLATE });
-  page.drawText('(With College Official Seal / Stamp)', { x: 350, y: sigY - 32, size: 7.5, font: fontOblique, color: SLATE });
-  page.drawText('Name:', { x: 320, y: sigY - 60, size: 8, font, color: SLATE });
-  page.drawText('Designation:', { x: 320, y: sigY - 75, size: 8, font, color: SLATE });
-  page.drawText('Phone / Email:', { x: 320, y: sigY - 90, size: 8, font, color: SLATE });
-
-  y = sigY - 135;
-
-  // Footer Instructions
-  page.drawLine({ start: { x: 50, y }, end: { x: 545, y }, thickness: 0.5, color: SLATE });
+  page.drawText('Faculty Coordinator Details', { x: L, y, size: 10.5, font: fontBold, color: ink });
+  y -= 6;
+  y = drawTable(page, [
+    ['Name of the faculty', ''],
+    ['Designation', ''],
+    ['Department', ''],
+    ['Affiliated to Affiliation ID', ''],
+    ['Email id', ''],
+  ], L, y, W, 200, font, fontBold);
   y -= 14;
-  page.drawText(
-    'Instruction to Student: Scan the signed and stamped document as a PDF/JPG (max 5 MB) and upload it under the Documents tab.',
-    { x: 50, y, size: 7.5, font: fontOblique, color: NAVY },
+
+  page.drawText('College Details', { x: L, y, size: 10.5, font: fontBold, color: ink });
+  y -= 6;
+  y = drawTable(page, [
+    ['College Name', data.collegeName || ''],
+    ['Principal Name', ''],
+    ['University affiliated to and affiliation No', data.universityName || ''],
+    ['AICTE Permanent Code', ''],
+    ['DTE Code', ''],
+    ['Email id', ''],
+    ['Contact No  land line and Mobile No', ''],
+    ['Fax No', ''],
+  ], L, y, W, 245, font, fontBold);
+  y -= 16;
+
+  y = drawWrapped(
+    page,
+    'The college has no objection if he/she joins internship at your organization and is physically present in the establishment. The college will relieve the student to undergo the internship at your establishment.',
+    L, y, W, font, 9.5, 13, ink,
   );
+  y -= 8;
+  y = drawWrapped(
+    page,
+    'It is also hereby assured that student will complete full tenure of his/her internship in your organization.',
+    L, y, W, font, 9.5, 13, ink,
+  );
+  y -= 8;
+  y = drawWrapped(
+    page,
+    "We believe that this internship will be an excellent opportunity for our student to enhance his/her technical skills. Kindly consider this request and grant the necessary permission. We assure you our student's commitment to learning and adherence to all institutional norms.",
+    L, y, W, font, 9.5, 13, ink,
+  );
+  y -= 16;
+  page.drawText('Thanks, and Regards', { x: L, y, size: 10, font, color: ink });
+  y -= 34;
+  page.drawText('HOD/Principal', { x: L, y, size: 10, font, color: ink });
+  y -= 14;
+  page.drawText('Signature and Name', { x: L, y, size: 10, font, color: ink });
+  y -= 14;
+  page.drawText('With official seal.', { x: L, y, size: 10, font, color: ink });
 
   return doc.save();
 }
+
+/**
+ * Student undertaking, in ADA's shared format (2 pages). Pre-filled with the
+ * student's details; signed by the student and countersigned by
+ * Principal/HOD with seal.
+ */
+export async function generateUndertakingPdf(data: RecommendationTemplateData): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const ink = rgb(0.1, 0.1, 0.1);
+  const L = 55;
+  const W = 485;
+  let page = doc.addPage([595.28, 841.89]);
+  let y = 790;
+
+  const ensure = (need: number) => {
+    if (y < 70 + need) {
+      page = doc.addPage([595.28, 841.89]);
+      y = 790;
+    }
+  };
+  const para = (text: string, indent = 0) => {
+    const lines = wrapText(text, font, 10, W - indent);
+    ensure(lines.length * 14);
+    y = drawWrapped(page, text, L + indent, y, W - indent, font, 10, 14, ink);
+    y -= 6;
+  };
+
+  const title = 'UNDERTAKING BY STUDENTS ON BEING PERMITTED TO DO PROJECT WORK AT ADA';
+  const titleW = fontBold.widthOfTextAtSize(title, 11.5);
+  page.drawText(title, { x: (595.28 - titleW) / 2, y, size: 11.5, font: fontBold, color: ink });
+  y -= 28;
+
+  para('1.    Reference is made to letter No...................................................... dated....................');
+  para('2.    I am a citizen of India.');
+  para('3.    I, will abide by the following instructions during my entire training/project work period.');
+  y -= 4;
+
+  const clauses: [string, string][] = [
+    ['(a).', 'I will abide by the working hours from 09.00 AM to 05.00PM during project work period. I am aware that I should have minimum 100% of attendance of the stipulated training period in ADA for successful completion of the training and subsequent award of certificate. If I am unable to report for training on any day during the period for whatsoever reason, the same will be intimated to my guide/mentor through SMS/E-mail. I am aware that arrangement for accommodation, logistics have to be done by myself.'],
+    ['(b).', 'I am aware that the provisions of Apprentices Act 1961 do not apply to this scheme. I am aware that I am not eligible for any stipend during the project work. I am aware that ADA will in no way be obliged to offer employment to me on completion of project work. Also, ADA will not be liable for compensation in case of personal injury caused by accident/incident arising out of and during the course of my project work at ADA.'],
+    ['(c)', 'I will maintain non-objectionable conduct during the entire period of project work and ensure that I neither mention nor misrepresent anything regarding ADA on social media. I am aware that I will not be permitted to wander in the corridors or in the campus. I will have access only to the training areas, Library and ADA Canteen.'],
+    ['(d)', 'I am aware that I will not have access to internet facility or any LAN in ADA. Also, I will not be allowed to bring/use mobile phones, Laptops or USB dongles or any other storage media inside ADA.'],
+    ['(e)', 'I shall keep and maintain strict confidentiality of all information, knowledge and data that may come to my possession during the project work and shall not disclose or divulge any such information, knowledge or data to third parties or make use of such information for my own benefit or otherwise whatsoever.'],
+    ['(f)', 'I will not reproduce store in a retrieval system or transmit in any form or by any means - electronic. Mechanical, photocopying, recording, scanning or otherwise - any copyrighted material or other confidential or proprietary material which is the property of ADA or of its clients, for my own benefit or for the benefit of any third party either during the course of my training/project work or after completion thereof. While doing project work, student shall not use or infringe any intellectual property/properties or rights of any other parties.'],
+    ['(g)', 'Any demonstration of equipment or software developed by the student(s) during training will be carried out at ADA premises only, consequent to permission from Technology Director.'],
+    ['(h)', 'Publications, if any will be cleared as per ADA procedures'],
+    ['(i)', 'I am aware that any violation to the laid down instructions by me will lead to immediate termination of my/group project work.'],
+    ['(j)', 'I will indicate ADA scientist whom I am reporting as co-guide in the project report.'],
+    ['(k)', 'A Copy of training/project report generated by me will be submitted to respective Technology Director, ADA, where I had done project work.'],
+    ['(l)', 'On completion of project work, I will immediately return/surrender all data, information, files, books, magazines, reports, documents, manuals, audio and video in digital media and any other knowledge databases entrusted in the course of project work and shall not retain any copy thereof in any form whatsoever.'],
+    ['(m)', 'I will complete training/project work by due date and will not seek extension of date. On completion of project work I will obtain a clearance from the guide and submit it to Admin for issue of certificate.'],
+    ['(n)', 'I am aware that certificate as per the standard template will be issued on completion of project work and further no request for re-issue of duplicate certificate will be made by me. I am aware that there is no marks/grading/evaluation on project work done by me. I will not approach ADA officials for any recommendations in future.'],
+  ];
+  for (const [label, text] of clauses) {
+    ensure(44);
+    page.drawText(label, { x: L + 28, y, size: 10, font, color: ink });
+    y = drawWrapped(page, text, L + 58, y, W - 58, font, 10, 14, ink);
+    y -= 8;
+  }
+
+  y -= 14;
+  ensure(150);
+  const sigField = (label: string, value: string) => {
+    page.drawText(`${label}:`, { x: L, y, size: 10, font, color: ink });
+    const labelW = font.widthOfTextAtSize(`${label}:`, 10);
+    page.drawText(value, { x: L + labelW + 4, y, size: 10, font, color: ink });
+    const dots = '.'.repeat(60);
+    page.drawText(dots, { x: L + labelW + 8 + font.widthOfTextAtSize(value, 10), y, size: 10, font, color: ink });
+    y -= 20;
+  };
+  sigField('Signature  of Student', '');
+  sigField('Name of the  Student', data.studentName || '');
+  sigField('University Student Registration No', data.rollNumber || '');
+  sigField('Name of the college & Place', data.collegeName || '');
+  page.drawText(`Semester Completed .......... ${data.semester ?? ''}`, { x: L, y, size: 10, font, color: ink });
+  y -= 20;
+  sigField('Subject/Branch', data.discipline || '');
+  page.drawText('Date:..........................', { x: L, y, size: 10, font, color: ink });
+  y -= 36;
+
+  const counter = 'COUNTERSIGNED BY PRINCIPAL/HOD WITH SEAL';
+  const counterW = fontBold.widthOfTextAtSize(counter, 11);
+  ensure(60);
+  page.drawText(counter, { x: (595.28 - counterW) / 2, y, size: 11, font: fontBold, color: ink });
+  y -= 40;
+  page.drawText('Date:', { x: L, y, size: 10, font, color: ink });
+
+  return doc.save();
+}
+
+/**
+ * Student covering letter to the Director, in ADA's shared format,
+ * pre-filled from the application.
+ */
+export async function generateCoveringLetterPdf(data: RecommendationTemplateData): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595.28, 841.89]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const ink = rgb(0.1, 0.1, 0.1);
+  const L = 55;
+  const W = 485;
+  let y = 790;
+
+  const title = 'Covering Letter';
+  page.drawText(title, { x: (595.28 - fontBold.widthOfTextAtSize(title, 12)) / 2, y, size: 12, font: fontBold, color: ink });
+  y -= 32;
+  page.drawText('To', { x: L, y, size: 11, font, color: ink });
+  y -= 16;
+  for (const line of ['The Director', 'Aeronautical Development Agency', 'PB No 1718, Vimanapura Post', 'Bangalore 560017']) {
+    page.drawText(line, { x: L, y, size: 11, font, color: ink });
+    y -= 15;
+  }
+  y -= 12;
+  page.drawText('Subject: Application for Internship', { x: 90, y, size: 11, font: fontBold, color: ink });
+  y -= 30;
+  page.drawText('Respected Sir/Madam', { x: L, y, size: 11, font, color: ink });
+  y -= 26;
+
+  const yearText = data.yearOfStudy ? `${data.yearOfStudy} year` : 'final year';
+  const body = `My name is ${data.studentName || '______________'} and I am a ${yearText} ${data.degree || 'B.E.'} Student in ${data.discipline || '______________'} at ${data.collegeName || '______________'}, ${data.universityName || '______________'}, currently maintaining a CGPA of ${data.cgpa ?? '____'}. I am writing to express my strong interest in pursuing an internship at ADA in the area of ${data.topic || '______________'}.`;
+  y = drawWrapped(page, body, L, y, W, font, 11, 15, ink);
+  y -= 30;
+
+  page.drawText('Place', { x: L, y, size: 11, font, color: ink });
+  y -= 15;
+  const today = new Date();
+  page.drawText('Date', { x: L, y, size: 11, font, color: ink });
+  const dateStr = `${padNum(today.getDate())}/${padNum(today.getMonth() + 1)}/${today.getFullYear()}`;
+  page.drawText(dateStr, { x: L + font.widthOfTextAtSize('Date', 11) + 6, y, size: 11, font, color: ink });
+
+  const rightX = 420;
+  let ry = y + 15;
+  page.drawText('Your sincerely', { x: rightX, y: ry, size: 11, font, color: ink });
+  ry -= 15;
+  page.drawText(data.studentName || '______________', { x: rightX, y: ry, size: 11, font, color: ink });
+  ry -= 22;
+  page.drawText('Email:', { x: rightX - 30, y: ry, size: 11, font, color: ink });
+  page.drawText(data.email || '', { x: rightX + 6, y: ry, size: 11, font, color: ink });
+  ry -= 15;
+  page.drawText('Mobile', { x: rightX - 30, y: ry, size: 11, font, color: ink });
+  page.drawText(data.phone || '', { x: rightX + 6, y: ry, size: 11, font, color: ink });
+
+  return doc.save();
+}
+
 
 /**
  * Covering Letter / Application Summary PDF.

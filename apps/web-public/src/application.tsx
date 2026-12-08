@@ -31,10 +31,11 @@ interface StudentApplication {
     rollNumber: string | null;
     collegeAddress: string | null;
     category: string | null;
+    aadhaarFirst2: string | null;
     aadhaarLast4: string | null;
     aadhaarMasked: string;
   };
-  academic: { discipline: string | null; branchCode: string | null; degree: string | null; semester: string | null; yearOfStudy: string | null; cgpa: number | null };
+  academic: { discipline: string | null; branchCode: string | null; degree: string | null; semester: string | null; yearOfStudy: string | null; cgpa: number | null; achievements: string | null };
   project: { durationWeeks: number | null; startDate: string | null; endDate: string | null; topic: string | null; synopsis: string | null; employeeChildFlag: boolean };
   documents: { id: string; kind: string; version: number; verifiedAt: string | null; uploadedAt: string }[];
   offer: { reportingDate: string | null; acceptedAt: string | null; declinedAt: string | null } | null;
@@ -59,32 +60,33 @@ const addDays = (iso: string, days: number) => {
 };
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const UPLOAD_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 
 const STEPS = [
   { key: 'personal', label: 'Personal details' },
   { key: 'academic', label: 'College and course' },
-  { key: 'project', label: 'Project' },
+  { key: 'project', label: 'Proposed project' },
   { key: 'docs', label: 'Documents' },
   { key: 'review', label: 'Review and submit' },
 ] as const;
 type StepKey = (typeof STEPS)[number]['key'];
 
 const DOCS_BEFORE_SUBMIT = [
-  { kind: 'COLLEGE_LETTER', label: 'College recommendation letter', detail: 'On college letterhead, signed and sealed by the Principal/HOD.', required: true },
-  { kind: 'PHOTO', label: 'Passport-size photograph', detail: 'Recent, plain background.', required: false },
-  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal. Also required at reporting.', required: false },
+  { kind: 'COLLEGE_LETTER', label: 'College recommendation letter', detail: 'On college letterhead, signed and sealed by the Principal/HOD.', required: true, format: 'PDF' },
+  { kind: 'PHOTO', label: 'Passport-size photograph', detail: 'Recent, plain background.', required: true, format: 'JPG' },
+  { kind: 'MARKSHEET', label: 'Marksheet of all semesters completed', detail: 'UG/PG marksheet reflecting your CGPA / % for all previous semesters.', required: true, format: 'PDF' },
+  { kind: 'COLLEGE_ID_CARD', label: 'College ID card copy', detail: 'A clear scan of your college ID card.', required: true, format: 'PDF' },
+  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal. Also required at reporting.', required: false, format: 'PDF' },
 ];
 const DOCS_FOR_REPORTING = [
-  { kind: 'POLICE_CLEARANCE', label: 'Police Clearance Certificate', detail: 'From the police of your place of residence, stating period of stay and address.', required: true },
-  { kind: 'ID_PROOF', label: 'Photo ID', detail: 'A valid government photo ID.', required: true },
-  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal.', required: true },
+  { kind: 'POLICE_CLEARANCE', label: 'Police Clearance Certificate', detail: 'From the police of your place of residence, stating period of stay and address.', required: true, format: 'PDF' },
+  { kind: 'ID_PROOF', label: 'Photo ID', detail: 'A valid government photo ID.', required: true, format: 'PDF' },
+  { kind: 'UNDERTAKING', label: 'Signed undertaking', detail: 'Countersigned by the Principal/HOD with seal.', required: true, format: 'PDF' },
 ];
 
 type Form = {
-  fullName: string; dob: string; fatherName: string; gender: string; nationality: string; aadhaarLast4: string; phone: string; altPhone: string;
+  fullName: string; dob: string; fatherName: string; gender: string; nationality: string; aadhaarFirst2: string; aadhaarLast4: string; phone: string; altPhone: string;
   permanentAddress: string; localAddress: string; collegeName: string; universityName: string; rollNumber: string; collegeAddress: string; category: string;
-  discipline: string; branchCode: string; degree: string; semester: string; yearOfStudy: string; cgpa: number | '';
+  discipline: string; branchCode: string; degree: string; semester: string; yearOfStudy: string; cgpa: number | ''; achievements: string;
   durationWeeks: number | ''; startDate: string; endDate: string; topic: string; synopsis: string; employeeChildFlag: boolean; declarationSigned: boolean;
 };
 
@@ -97,6 +99,7 @@ const formFrom = (app: StudentApplication): Form => {
     fatherName: app.student.fatherName ?? '',
     gender: app.student.gender ?? '',
     nationality: app.student.nationality ?? 'Indian',
+    aadhaarFirst2: app.student.aadhaarFirst2 ?? '',
     aadhaarLast4: app.student.aadhaarLast4 ?? '',
     phone: app.student.phone ?? '',
     altPhone: app.student.altPhone ?? '',
@@ -113,6 +116,7 @@ const formFrom = (app: StudentApplication): Form => {
     semester: app.academic.semester ?? '',
     yearOfStudy: app.academic.yearOfStudy ?? '',
     cgpa: app.academic.cgpa ?? '',
+    achievements: app.academic.achievements ?? '',
     durationWeeks: weeks,
     startDate: start,
     endDate: app.project.endDate ?? addDays(start, weeks * 7),
@@ -127,6 +131,8 @@ const formFrom = (app: StudentApplication): Form => {
 const draftBody = (f: Form) => ({
   ...f,
   gender: f.gender || null,
+  aadhaarFirst2: f.aadhaarFirst2 || null,
+  achievements: f.achievements.trim() || null,
   category: f.category || null,
   dob: f.dob || null,
   aadhaarLast4: f.aadhaarLast4 || null,
@@ -201,10 +207,11 @@ export const ApplicationPage = () => {
   const upload = useMutation({ mutationFn: (doc: Record<string, unknown>) => api('/api/public/application/documents', { method: 'POST', body: JSON.stringify(doc) }), onSuccess: () => { setSaved('Document uploaded'); refresh(); }, onError: fail });
   const signOut = useMutation({ mutationFn: () => api('/api/public/auth/logout', { method: 'POST' }), onSettled: () => { queryClient.clear(); navigate('/login', { replace: true }); } });
 
-  const uploadFile = (kind: string, file: File) => {
+  const uploadFile = (kind: string, format: string, file: File) => {
     setError(null);
     if (file.size > MAX_UPLOAD_BYTES) return setError(`${file.name} is larger than 10 MB. Scan at a lower resolution and try again.`);
-    if (!UPLOAD_TYPES.includes(file.type)) return setError(`${file.name} must be a PDF, PNG or JPG file.`);
+    if (format === 'JPG' && file.type !== 'image/jpeg') return setError('The passport-size photo must be a JPG photo.');
+    if (format === 'PDF' && file.type !== 'application/pdf') return setError('This document must be uploaded as a PDF.');
     const reader = new FileReader();
     reader.onload = () => upload.mutate({ kind, fileName: file.name, mime: file.type, size: file.size, contentBase64: String(reader.result).split(',')[1] });
     reader.onerror = () => setError('The file could not be read. Try again.');
@@ -238,6 +245,50 @@ export const ApplicationPage = () => {
   const synopsisWords = words(form.synopsis);
   const datesInvalid = Boolean(form.startDate && form.endDate && form.endDate <= form.startDate);
   const hasLetter = app.documents.some((d) => d.kind === 'COLLEGE_LETTER');
+  const hasPhoto = app.documents.some((d) => d.kind === 'PHOTO');
+  const hasMarksheet = app.documents.some((d) => d.kind === 'MARKSHEET');
+  const hasCollegeId = app.documents.some((d) => d.kind === 'COLLEGE_ID_CARD');
+  // The letters are pre-filled from the application, so they are only issued
+  // once every field they print is filled in (steps 1-3). Downloading early
+  // would produce a blank/wrong letter the college cannot sign.
+  const templateMissing: string[] = ([
+    ['in Personal details: full name', form.fullName],
+    ['date of birth', form.dob],
+    ["father's name", form.fatherName],
+    ['gender', form.gender],
+    ['mobile number', form.phone],
+    ['permanent address', form.permanentAddress],
+    ['in College and course: college name', form.collegeName],
+    ['university name', form.universityName],
+    ['roll number', form.rollNumber],
+    ['college address', form.collegeAddress],
+    ['discipline', form.discipline],
+    ['branch code', form.branchCode],
+    ['degree', form.degree],
+    ['semester', form.semester],
+    ['year of study', form.yearOfStudy],
+    ['CGPA', form.cgpa === '' ? '' : String(form.cgpa)],
+    ['in Proposed project: duration', form.durationWeeks === '' ? '' : String(form.durationWeeks)],
+    ['start date', form.startDate],
+    ['end date', form.endDate],
+    ['proposed project topic', form.topic],
+    ['Aadhaar first 2 digits', form.aadhaarFirst2],
+    ['Aadhaar last 4 digits', form.aadhaarLast4],
+  ] as [string, string][]).filter(([, v]) => !String(v).trim()).map(([label]) => label);
+  const detailsComplete = templateMissing.length === 0;
+  const openTemplate = async (path: string) => {
+    try {
+      await saveDraft.mutateAsync(form);
+      const a = document.createElement('a');
+      a.href = path;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      /* saveDraft's onError already shows the reason */
+    }
+  };
   const stepIndex = STEPS.findIndex((s) => s.key === step);
   const goTo = (index: number) => {
     setError(null);
@@ -250,7 +301,7 @@ export const ApplicationPage = () => {
   const weeksRange = DURATION_WEEKS[app.level];
   const durationIssue = durationProblem(app.level, form.durationWeeks === '' ? null : Number(form.durationWeeks), form.startDate, form.endDate);
   const canWithdraw = !['WITHDRAWN', 'CANCELLED', 'EXPIRED', 'REJECTED', 'REJECTED_ELIGIBILITY', 'NOT_RECOMMENDED', 'COMPLETED', 'CERTIFICATE_ISSUED'].includes(status);
-  const docRow = (doc: { kind: string; label: string; detail: string; required: boolean }) => {
+  const docRow = (doc: { kind: string; label: string; detail: string; required: boolean; format: string }) => {
     const existing = app.documents.find((d) => d.kind === doc.kind);
     return (
       <li key={doc.kind} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -258,12 +309,24 @@ export const ApplicationPage = () => {
           <p className="text-sm font-medium">
             {doc.label} {doc.required ? <span className="text-red-700">(required)</span> : <span className="text-muted">(optional)</span>}
           </p>
-          <p className="text-xs text-muted">{existing ? `Uploaded ${formatDate(existing.uploadedAt)}${existing.version > 1 ? ` (version ${existing.version})` : ''}${existing.verifiedAt ? ' · verified by ADA' : ''}` : doc.detail}</p>
+          <p className="text-xs text-muted">{existing ? `Uploaded ${formatDate(existing.uploadedAt)}${existing.version > 1 ? ` (version ${existing.version})` : ''}${existing.verifiedAt ? ' · verified by ADA' : ''}` : `${doc.detail} (${doc.format} only)`}</p>
         </div>
-        <label className={existing ? 'btn-secondary btn-sm cursor-pointer' : 'btn btn-sm cursor-pointer'}>
-          {upload.isPending ? 'Uploading…' : existing ? 'Replace' : 'Upload'}
-          <input type="file" className="sr-only" accept=".pdf,.png,.jpg,.jpeg" disabled={upload.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFile(doc.kind, f); e.target.value = ''; }} />
-        </label>
+        <div className="flex items-center gap-2">
+          {existing && (
+            <a
+              className="btn-ghost btn-sm"
+              href={`/api/public/application/documents/${existing.id}/download?inline=1`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View
+            </a>
+          )}
+          <label className={existing ? 'btn-secondary btn-sm cursor-pointer' : 'btn btn-sm cursor-pointer'}>
+            {upload.isPending ? 'Uploading…' : existing ? 'Replace' : 'Upload'}
+            <input type="file" className="sr-only" accept={doc.format === 'JPG' ? '.jpg,.jpeg' : '.pdf'} disabled={upload.isPending} onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFile(doc.kind, doc.format, f); e.target.value = ''; }} />
+          </label>
+        </div>
       </li>
     );
   };
@@ -490,7 +553,10 @@ export const ApplicationPage = () => {
                   <Field label="Nationality" htmlFor="nationality" hint="Only Indian citizens are eligible.">
                     <input id="nationality" className="field" value={form.nationality} readOnly />
                   </Field>
-                  <Field label="Aadhaar: last 4 digits" htmlFor="aadhaar" hint={lockHint ?? 'Only these four digits are stored.'}>
+                  <Field label="Aadhaar: first 2 digits" htmlFor="aadhaarFirst2" hint={lockHint ?? 'Only the first two and last four digits are asked for, as in the ADA form.'}>
+                    <input id="aadhaarFirst2" className="field mono" inputMode="numeric" maxLength={2} placeholder="12" value={form.aadhaarFirst2} onChange={(e) => set('aadhaarFirst2', e.target.value.replace(/\D/g, '').slice(0, 2))} readOnly={identityLocked} />
+                  </Field>
+                  <Field label="Aadhaar: last 4 digits" htmlFor="aadhaar" hint={lockHint}>
                     <input id="aadhaar" className="field mono" inputMode="numeric" maxLength={4} placeholder="1234" value={form.aadhaarLast4} onChange={(e) => set('aadhaarLast4', e.target.value.replace(/\D/g, ''))} readOnly={identityLocked} />
                   </Field>
                   <Field label="Mobile number" htmlFor="phone" hint="10 digits, without +91.">
@@ -554,6 +620,9 @@ export const ApplicationPage = () => {
                   <Field label="Average CGPA (out of 10)" htmlFor="cgpa" hint="Average of all semesters completed.">
                     <input id="cgpa" type="number" step="0.01" min={0} max={10} className="field num" value={form.cgpa} onChange={(e) => set('cgpa', e.target.value === '' ? '' : Number(e.target.value))} />
                   </Field>
+                  <Field label="Achievements (optional)" htmlFor="achievements" hint="Awards / professional membership, if any." className="md:col-span-2">
+                    <textarea id="achievements" rows={2} className="field" value={form.achievements} onChange={(e) => set('achievements', e.target.value)} maxLength={500} />
+                  </Field>
                 </div>
               )}
 
@@ -588,7 +657,7 @@ export const ApplicationPage = () => {
                       <DateField id="endDate" min={form.startDate} value={form.endDate} invalid={datesInvalid} onChange={(v) => set('endDate', v)} />
                     </Field>
                   </div>
-                  <Field label="Project topic" htmlFor="topic">
+                  <Field label="Proposed project topic" htmlFor="topic">
                     <input id="topic" className="field" value={form.topic} onChange={(e) => set('topic', e.target.value)} maxLength={250} />
                   </Field>
                   <Field
@@ -613,14 +682,32 @@ export const ApplicationPage = () => {
 
               {step === 'docs' && (
                 <div className="space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-slate-50 px-4 py-3 text-sm">
-                    <p className="max-w-xl text-ink-soft">Download the recommendation letter pre-filled with your details, have it printed on college letterhead, signed and sealed by your Principal/HOD, then upload the scan.</p>
-                    <a className="btn-secondary btn-sm" href="/api/public/application/documents/recommendation-template" target="_blank" rel="noreferrer">
-                      Letter template (PDF)
-                    </a>
+                  <div className="rounded-md bg-slate-50 px-4 py-3 text-sm">
+                    <p className="max-w-xl text-ink-soft">
+                      The letters are pre-filled with your details, so they are available only after every field in
+                      steps 1–3 is filled. Download, print on college letterhead, get it signed and sealed by your
+                      Principal/HOD, then upload the scan. The undertaking is signed by you and countersigned by
+                      Principal/HOD with seal.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" className="btn-secondary btn-sm" disabled={!detailsComplete || saveDraft.isPending} onClick={() => void openTemplate('/api/public/application/documents/recommendation-template')}>
+                        Recommendation letter (PDF)
+                      </button>
+                      <button type="button" className="btn-secondary btn-sm" disabled={!detailsComplete || saveDraft.isPending} onClick={() => void openTemplate('/api/public/application/documents/covering-letter-template')}>
+                        Covering letter (PDF)
+                      </button>
+                      <button type="button" className="btn-secondary btn-sm" disabled={!detailsComplete || saveDraft.isPending} onClick={() => void openTemplate('/api/public/application/documents/undertaking-template')}>
+                        Undertaking (PDF)
+                    </button>
+                    </div>
+                    {!detailsComplete && (
+                      <p className="mt-2 text-xs text-muted">
+                        Complete every field in steps 1–3 first. Still missing: {templateMissing.join(', ')}.
+                      </p>
+                    )}
                   </div>
                   <ul className="divide-y divide-rule-soft">{DOCS_BEFORE_SUBMIT.map(docRow)}</ul>
-                  <p className="hint">PDF, PNG or JPG, up to 10 MB each. Uploading again replaces the earlier copy; ADA keeps both versions.</p>
+                  <p className="hint">Photo: JPG only. Every other document: PDF only. Up to 10 MB each. Uploading again replaces the earlier copy; ADA keeps both versions. Use View to check what you uploaded.</p>
                 </div>
               )}
 
@@ -634,9 +721,13 @@ export const ApplicationPage = () => {
                       ['University and roll number', [form.universityName, form.rollNumber].filter(Boolean).join(', ')],
                       ['Course', [form.degree, form.discipline, form.semester && `${form.semester} semester`].filter(Boolean).join(', ')],
                       ['CGPA', form.cgpa],
-                      ['Project', form.topic],
+                      ['Proposed project', form.topic],
                       ['Period', `${formatDate(form.startDate)} to ${formatDate(form.endDate)} (${form.durationWeeks} weeks)`],
                       ['College letter', hasLetter ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ['Passport-size photo (JPG)', hasPhoto ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ['Marksheet (PDF)', hasMarksheet ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ['College ID card (PDF)', hasCollegeId ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ...(form.achievements.trim() ? ([['Achievements', form.achievements]] as [string, ReactNode][]) : []),
                       ['Lab (from your referral code)', `${app.lab.name} (${app.lab.code})`],
                       ...(durationIssue ? ([['Duration', <span className="font-semibold text-red-700">{durationIssue}</span>]] as [string, ReactNode][]) : []),
                     ]}
@@ -683,7 +774,7 @@ export const ApplicationPage = () => {
                   {saveEdit.isPending ? 'Saving…' : 'Save changes'}
                 </button>
               ) : (
-                <button type="button" className="btn" disabled={submit.isPending || !form.declarationSigned || synopsisWords > 150 || Boolean(durationIssue) || !hasLetter} onClick={() => submit.mutate(form)}>
+                <button type="button" className="btn" disabled={submit.isPending || !form.declarationSigned || synopsisWords > 150 || Boolean(durationIssue) || !hasLetter || !hasPhoto || !hasMarksheet || !hasCollegeId} onClick={() => submit.mutate(form)}>
                   {submit.isPending ? 'Submitting…' : status === 'RETURNED_FOR_CORRECTION' ? 'Submit again' : 'Submit application'}
                 </button>
               )}
@@ -713,8 +804,9 @@ export const ApplicationPage = () => {
                 ['University and roll number', [app.student.universityName, app.student.rollNumber].filter(Boolean).join(', ')],
                 ['Course', [app.academic.degree, app.academic.discipline].filter(Boolean).join(', ')],
                 ['CGPA', app.academic.cgpa],
+                ...(app.academic.achievements ? ([['Achievements', app.academic.achievements]] as [string, ReactNode][]) : []),
                 ['Period', `${formatDate(app.project.startDate)} to ${formatDate(app.project.endDate)} (${app.project.durationWeeks ?? '—'} weeks)`],
-                ['Project', app.project.topic],
+                ['Proposed project', app.project.topic],
               ]}
             />
             {app.project.synopsis && (

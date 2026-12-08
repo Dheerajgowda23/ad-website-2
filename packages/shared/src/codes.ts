@@ -53,5 +53,8 @@ export const formatApplicationNo = (
 ): string => `ADA/INT/${ENTRY_CHANNEL_LETTER[channel]}/${year}/${String(sequence).padStart(4, '0')}`;
 
 /** Mask Aadhaar everywhere. Only the last four digits are ever stored (§1.5). */
-export const maskAadhaar = (last4: string | null | undefined): string =>
-  last4 ? `XXXX XXXX ${last4}` : '—';
+export const maskAadhaar = (last4: string | null | undefined, first2?: string | null): string => {
+  if (!last4) return '—';
+  // Only the first two and last four digits are ever collected.
+  return first2 ? `${first2}XXXXXX${last4}` : `XXXX XXXX ${last4}`;
+};

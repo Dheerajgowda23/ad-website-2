@@ -71,6 +71,7 @@ export const studentDraftSchema = z.object({
   fatherName: z.string().trim().max(100).optional().nullable(),
   gender: z.string().max(20).optional().nullable(),
   nationality: z.string().default('Indian').optional(),
+  aadhaarFirst2: z.string().regex(/^\d{2}$/, 'Must be exactly 2 digits').optional().nullable(),
   aadhaarLast4: z.string().regex(/^\d{4}$/, 'Must be exactly 4 digits').optional().nullable(),
   phone: z.string().regex(/^[6-9]\d{9}$/, 'Must be a 10-digit mobile number').optional().nullable(),
   altPhone: z.string().regex(/^[6-9]\d{9}$/, 'Must be a 10-digit mobile number').optional().nullable(),
@@ -99,6 +100,7 @@ export const studentDraftSchema = z.object({
     })
     .optional()
     .nullable(),
+  achievements: z.string().trim().max(500).optional().nullable(),
   employeeChildFlag: z.boolean().default(false).optional(),
 });
 
@@ -110,6 +112,7 @@ export const studentSubmitSchema = z.object({
   nationality: z.literal('Indian', {
     errorMap: () => ({ message: 'Only Indian nationals are eligible under ADA policy' }),
   }),
+  aadhaarFirst2: z.string().regex(/^\d{2}$/, 'First 2 digits of Aadhaar are required'),
   aadhaarLast4: z.string().regex(/^\d{4}$/, 'Last 4 digits of Aadhaar are required'),
   phone: z.string().regex(/^[6-9]\d{9}$/, '10-digit valid Indian mobile number is required'),
   altPhone: z.string().regex(/^[6-9]\d{9}$/).optional().nullable(),
@@ -139,6 +142,7 @@ export const studentSubmitSchema = z.object({
     .refine((val) => val.trim().split(/\s+/).filter(Boolean).length <= 150, {
       message: 'Synopsis must not exceed 150 words (per Annexure-I)',
     }),
+  achievements: z.string().trim().max(500).optional().nullable(),
   employeeChildFlag: z.boolean().default(false),
   declarationSigned: z.literal(true, {
     errorMap: () => ({ message: 'You must sign the declaration to submit' }),
@@ -166,6 +170,7 @@ export const studentEditSchema = z.object({
     })
     .optional(),
   employeeChildFlag: z.boolean().optional(),
+  achievements: z.string().trim().max(500).optional(),
   permanentAddress: z.string().trim().min(5).max(500).optional(),
   localAddress: z.string().trim().min(5).max(500).optional(),
   collegeName: z.string().trim().min(3).max(150).optional(),
@@ -181,6 +186,8 @@ export const studentEditSchema = z.object({
 
 export const documentUploadSchema = z.object({
   kind: z.enum([
+    'MARKSHEET',
+    'COLLEGE_ID_CARD',
     'COLLEGE_LETTER',
     'RECOMMENDATION_LETTER',
     'UNDERTAKING',

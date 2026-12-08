@@ -350,7 +350,7 @@ export const caseworkRouter = (deps: AppDeps): Router => {
         gender: app.student.gender,
         dob: app.student.dob ? app.student.dob.toISOString().slice(0, 10) : '',
         nationality: app.student.nationality,
-        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4),
+        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
         collegeName: app.student.collegeName || 'Accredited Institution',
         degree: app.degree || '',
         discipline: app.discipline || '',

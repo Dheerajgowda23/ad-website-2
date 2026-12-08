@@ -377,6 +377,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fatherName: 'Rajesh Sharma',
         gender: 'Male',
         nationality: 'Indian',
+        aadhaarFirst2: '48',
         aadhaarLast4: testAadhaar,
         phone: '9876543210',
         permanentAddress: '123 MG Road, Bengaluru',
@@ -409,6 +410,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fatherName: 'Rajesh Sharma',
         gender: 'Male',
         nationality: 'Indian',
+        aadhaarFirst2: '48',
         aadhaarLast4: testAadhaar,
         phone: '9876543210',
         permanentAddress: '123 MG Road, Bengaluru',
@@ -443,12 +445,44 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fileName: 'college_recommendation_letter.pdf',
         mime: 'application/pdf',
         size: 1024,
-        contentBase64: Buffer.from('PDF_COLLEGE_LETTER_DUMMY_CONTENT').toString('base64'),
+        contentBase64: Buffer.from('%PDF-1.4\nPDF_COLLEGE_LETTER_DUMMY_CONTENT').toString('base64'),
       })
       .expect(201);
 
     expect(uploadRes.body.document.kind).toBe('COLLEGE_LETTER');
     expect(uploadRes.body.document.version).toBe(1);
+
+    // Enclosed checklist documents (photo JPG, marksheet + college ID PDF)
+    await studentAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'PHOTO',
+        fileName: 'photo.jpg',
+        mime: 'image/jpeg',
+        size: 1024,
+        contentBase64: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString('base64'),
+      })
+      .expect(201);
+    await studentAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'MARKSHEET',
+        fileName: 'marksheet.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\nmarksheet\n%%EOF').toString('base64'),
+      })
+      .expect(201);
+    await studentAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'COLLEGE_ID_CARD',
+        fileName: 'college-id.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
+      })
+      .expect(201);
 
     // Now submit succeeds
     const submitRes = await studentAgent
@@ -459,6 +493,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fatherName: 'Rajesh Sharma',
         gender: 'Male',
         nationality: 'Indian',
+        aadhaarFirst2: '48',
         aadhaarLast4: testAadhaar,
         phone: '9876543210',
         permanentAddress: '123 MG Road, Bengaluru',
@@ -516,9 +551,42 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fileName: 'college_letter.pdf',
         mime: 'application/pdf',
         size: 1024,
-        contentBase64: Buffer.from('PDF_DUPLICATE_AADHAAR').toString('base64'),
+        contentBase64: Buffer.from('%PDF-1.4\nPDF_DUPLICATE_AADHAAR').toString('base64'),
       })
       .expect(201);
+
+    // Enclosed checklist documents (photo JPG, marksheet + college ID PDF)
+    await secondAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'PHOTO',
+        fileName: 'photo.jpg',
+        mime: 'image/jpeg',
+        size: 1024,
+        contentBase64: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString('base64'),
+      })
+      .expect(201);
+    await secondAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'MARKSHEET',
+        fileName: 'marksheet.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\nmarksheet\n%%EOF').toString('base64'),
+      })
+      .expect(201);
+    await secondAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'COLLEGE_ID_CARD',
+        fileName: 'college-id.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
+      })
+      .expect(201);
+
 
     const res = await secondAgent
       .post('/api/public/application/submit')
@@ -528,6 +596,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         fatherName: 'Second Parent',
         gender: 'Female',
         nationality: 'Indian',
+        aadhaarFirst2: '48',
         aadhaarLast4: testAadhaar,
         phone: '9876543211',
         permanentAddress: '45 Residency Road, Bengaluru',

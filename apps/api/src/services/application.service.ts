@@ -54,6 +54,7 @@ export const saveStudentDraft = async (
               aadhaarRefHash: hashAadhaar(input.aadhaarLast4, deps.env),
             }
           : {}),
+        ...(input.aadhaarFirst2 ? { aadhaarFirst2: input.aadhaarFirst2 } : {}),
         ...(input.phone ? { phone: input.phone } : {}),
         ...(input.altPhone !== undefined ? { altPhone: input.altPhone } : {}),
         ...(input.permanentAddress ? { permanentAddress: input.permanentAddress } : {}),
@@ -80,6 +81,7 @@ export const saveStudentDraft = async (
         ...(input.endDate ? { endDate: new Date(input.endDate) } : {}),
         ...(input.topic ? { topic: input.topic } : {}),
         ...(input.synopsis ? { synopsis: input.synopsis } : {}),
+        ...(input.achievements !== undefined ? { achievements: input.achievements } : {}),
         ...(input.employeeChildFlag !== undefined ? { employeeChildFlag: input.employeeChildFlag } : {}),
         lastEditedAt: new Date(),
       },
@@ -120,6 +122,23 @@ export const submitStudentApplication = async (
     throw badRequest(
       'COLLEGE_LETTER_REQUIRED',
       'The signed and sealed recommendation letter from your college must be uploaded before submitting.',
+    );
+  }
+
+  // Offline-format checklist (item 18): photo, marksheet and college ID card
+  // are enclosed with the application, so they are required too.
+  const enclosed: { kind: string; label: string }[] = [
+    { kind: 'PHOTO', label: 'passport-size photo (JPG)' },
+    { kind: 'MARKSHEET', label: 'marksheet of all semesters (PDF)' },
+    { kind: 'COLLEGE_ID_CARD', label: 'college ID card copy (PDF)' },
+  ];
+  const missingDocs = enclosed.filter(
+    (e) => !application.documents.some((d) => d.kind === e.kind && d.deletedAt === null),
+  );
+  if (missingDocs.length > 0) {
+    throw badRequest(
+      'DOCUMENTS_REQUIRED',
+      `Upload before submitting: ${missingDocs.map((m) => m.label).join(', ')}.`,
     );
   }
 
@@ -181,6 +200,7 @@ export const submitStudentApplication = async (
         fatherName: input.fatherName,
         gender: input.gender,
         nationality: input.nationality,
+        aadhaarFirst2: input.aadhaarFirst2,
         aadhaarLast4: input.aadhaarLast4,
         aadhaarRefHash,
         phone: input.phone,
@@ -211,6 +231,7 @@ export const submitStudentApplication = async (
         endDate: new Date(input.endDate),
         topic: input.topic,
         synopsis: input.synopsis,
+        achievements: input.achievements ?? null,
         employeeChildFlag: input.employeeChildFlag,
         status: 'SUBMITTED',
         revision: nextRevision,
@@ -230,6 +251,7 @@ export const submitStudentApplication = async (
         fatherName: input.fatherName,
         gender: input.gender,
         nationality: input.nationality,
+        aadhaarFirst2: input.aadhaarFirst2,
         aadhaarLast4: input.aadhaarLast4,
         phone: input.phone,
         altPhone: input.altPhone,
@@ -248,6 +270,7 @@ export const submitStudentApplication = async (
         semester: input.semester,
         yearOfStudy: input.yearOfStudy,
         cgpa: input.cgpa,
+        achievements: input.achievements ?? null,
       },
       project: {
         durationWeeks: input.durationWeeks,
@@ -424,6 +447,10 @@ export const editSubmittedApplication = async (
   if (input.synopsis !== undefined && input.synopsis !== application.synopsis) {
     appUpdates.synopsis = input.synopsis;
     changedFields.push('synopsis');
+  }
+  if (input.achievements !== undefined && input.achievements !== application.achievements) {
+    appUpdates.achievements = input.achievements;
+    changedFields.push('achievements');
   }
   if (input.employeeChildFlag !== undefined && input.employeeChildFlag !== application.employeeChildFlag) {
     appUpdates.employeeChildFlag = input.employeeChildFlag;
@@ -654,6 +681,18 @@ export const uploadStudentDocument = async (
 
   const buffer = Buffer.from(input.contentBase64, 'base64');
   if (buffer.length === 0) throw badRequest('EMPTY_FILE', 'The uploaded file is empty');
+
+  // Receiving formats, per the offline process: the photo is a JPG, every
+  // other enclosed document is a PDF. Trust the bytes, not the file name.
+  const sniffedPdf = buffer.length > 4 && buffer.subarray(0, 4).toString('ascii') === '%PDF';
+  const sniffedJpeg = buffer.length > 2 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const expectsJpeg = input.kind === 'PHOTO';
+  if (expectsJpeg && !sniffedJpeg) {
+    throw badRequest('DOCUMENT_FORMAT_NOT_ALLOWED', 'The passport-size photo must be a JPG photo.');
+  }
+  if (!expectsJpeg && input.kind !== 'OTHER' && !sniffedPdf) {
+    throw badRequest('DOCUMENT_FORMAT_NOT_ALLOWED', 'This document must be uploaded as a PDF.');
+  }
   if (buffer.length > 10 * 1024 * 1024) {
     throw badRequest('FILE_TOO_LARGE', 'Documents may not be larger than 10 MB');
   }
@@ -882,8 +921,9 @@ export const loadDetailedStudentApplication = async (
       rollNumber: row.student.rollNumber,
       collegeAddress: row.student.collegeAddress,
       category: row.student.category,
+      aadhaarFirst2: row.student.aadhaarFirst2,
       aadhaarLast4: row.student.aadhaarLast4,
-      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4),
+      aadhaarMasked: maskAadhaar(row.student.aadhaarLast4, row.student.aadhaarFirst2),
     },
     academic: {
       discipline: row.discipline,
@@ -892,6 +932,7 @@ export const loadDetailedStudentApplication = async (
       semester: row.semester,
       yearOfStudy: row.yearOfStudy,
       cgpa: row.cgpa ? Number(row.cgpa) : null,
+      achievements: row.achievements,
     },
     project: {
       durationWeeks: row.durationWeeks,

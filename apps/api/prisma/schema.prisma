@@ -84,6 +84,8 @@ enum ApplicationStatus {
 }
 
 enum DocumentKind {
+  MARKSHEET
+  COLLEGE_ID_CARD
   COLLEGE_LETTER
   RECOMMENDATION_LETTER
   UNDERTAKING
@@ -322,6 +324,7 @@ model Student {
   gender           String?
   nationality      String   @default("Indian")
   /// Last four digits only. Never the full number (§1.5).
+  aadhaarFirst2    String?  @map("aadhaar_first2")
   aadhaarLast4     String?  @map("aadhaar_last4")
   /// HMAC-SHA256 of the full number under a server-side key: de-duplication without storage.
   aadhaarRefHash   String?  @map("aadhaar_ref_hash")
@@ -373,6 +376,7 @@ model Application {
   endDate              DateTime?         @db.Date @map("end_date")
   topic                String?
   synopsis             String?
+  achievements         String?
   employeeChildFlag    Boolean           @default(false) @map("employee_child_flag")
   status               ApplicationStatus @default(INVITED)
   revision             Int               @default(0)

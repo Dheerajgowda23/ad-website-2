@@ -162,9 +162,42 @@ describe('Admin & HR receipt register', () => {
         fileName: 'college_letter.pdf',
         mime: 'application/pdf',
         size: 1024,
-        contentBase64: Buffer.from('PDF_POSTAL_LETTER').toString('base64'),
+        contentBase64: Buffer.from('%PDF-1.4\nPDF_POSTAL_LETTER').toString('base64'),
       })
       .expect(201);
+
+    // Enclosed checklist documents (photo JPG, marksheet + college ID PDF)
+    await student
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'PHOTO',
+        fileName: 'photo.jpg',
+        mime: 'image/jpeg',
+        size: 1024,
+        contentBase64: Buffer.from([0xff, 0xd8, 0xff, 0xe0]).toString('base64'),
+      })
+      .expect(201);
+    await student
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'MARKSHEET',
+        fileName: 'marksheet.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\nmarksheet\n%%EOF').toString('base64'),
+      })
+      .expect(201);
+    await student
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'COLLEGE_ID_CARD',
+        fileName: 'college-id.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
+      })
+      .expect(201);
+
 
     const form = {
       fullName: 'Postal Student',
@@ -172,6 +205,7 @@ describe('Admin & HR receipt register', () => {
       fatherName: 'Postal Parent',
       gender: 'Male',
       nationality: 'Indian',
+      aadhaarFirst2: '48',
       aadhaarLast4: String(1000 + Math.floor(Math.random() * 9000)),
       phone: '9876543212',
       permanentAddress: '12 MG Road, Bengaluru',

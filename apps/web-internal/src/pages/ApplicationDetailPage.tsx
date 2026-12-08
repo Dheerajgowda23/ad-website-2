@@ -40,6 +40,7 @@ interface Packet {
     endDate: string | null;
     topic: string | null;
     synopsis: string | null;
+    achievements: string | null;
     employeeChildFlag: boolean;
     revision: number;
     submittedAt: string | null;
@@ -346,6 +347,7 @@ export const ApplicationDetailPage = () => {
                 ['Branch code', a.branchCode],
                 ['Semester / year', [a.semester, a.yearOfStudy].filter(Boolean).join(' · ')],
                 ['CGPA', a.cgpa],
+                ['Achievements', a.achievements],
                 ['Child of ADA employee', a.employeeChildFlag ? 'Yes' : 'No'],
               ]}
             />
