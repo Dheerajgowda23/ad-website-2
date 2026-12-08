@@ -237,10 +237,18 @@ CONTENT = [
         "Request the code (shown on screen in pilot mode), enter it, and the application opens in progress, "
         "with that student's personal and college details already filled in.",
     ]),
-    ("p", "Each code is single use. A spent code cannot be reused - reset the demo database for a clean "
-          "slate. To mint an extra code instead: .\\scripts\\issue-referral.ps1 (scripts/issue-referral.sh "
-          "on Linux). TESTING.md section 5 has the course and project details that complete the application."),
-    ("h2", "8.3 Seeded accounts"),
+    ("p", "A code stays usable by the student who claimed it: the same code and the same email open the "
+          "existing application again (to finish the form, answer a correction, accept an offer or fetch "
+          "the certificate). A different email is refused, so the code alone gives nothing away. To mint "
+          "an extra code: .\\scripts\\issue-referral.ps1 (scripts/issue-referral.sh on Linux). TESTING.md "
+          "section 5 has the course and project details that complete the application."),
+    ("h2", "8.3 Receipt register (college letters by post)"),
+    ("p", "A college may still send a recommendation letter to the Director instead of using an employee "
+          "referral code. Admin & HR opens Receipt register, records the receipt date, college, letter "
+          "reference and student, and the portal mints a postal code (application numbers ADA/INT/P/...). "
+          "The code is emailed to the student, who then uses the normal public sign-in. Postal codes do "
+          "not consume any employee's annual referral quota."),
+    ("h2", "8.4 Seeded accounts"),
     ("table", [
         ["Role", "Email", "What it is for"],
         ["ADMIN_HR", "admin.hr@ada.gov.in", "Casework and configuration, one dashboard"],
@@ -255,7 +263,7 @@ CONTENT = [
              "disable them, enrol a real authenticator for every person (section 11), and turn off "
              "development OTP echo (section 12)."),
 
-    ("h2", "8.4 Demo applications"),
+    ("h2", "8.5 Demo applications"),
     ("p", "The seed creates one application for every one of the 20 pipeline statuses, so every screen "
           "and every status filter has something to open. The six everyday cases, which the public status "
           "check can also look up without a sign-in, are:"),

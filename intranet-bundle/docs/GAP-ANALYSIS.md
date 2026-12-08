@@ -1,5 +1,10 @@
 # Gap analysis — portal vs. the CODE-HANDOFF contract
 
+> **Historical audit (24 Nov 2026).** This records the state before the December 2026 changes:
+> the test count below is 23 (now 65), and the referral receipt register, actor scoping and
+> guideline enforcement did not exist yet. Use [`HANDOFF.md` §41](../HANDOFF.md) as the current
+> gap register.
+
 Audited 24 Nov 2026 against `.cloud-attachments/` (the CODE-HANDOFF contract, §1–§15),
 the Prisma schema, the API route trees, both React builds and the test suite.
 

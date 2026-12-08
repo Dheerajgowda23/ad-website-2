@@ -316,12 +316,16 @@ const main = async () => {
       return `${application.student.fullName}, ${application.student.collegeName}, ${application.status}, editable=${application.editable}`;
     });
 
-    await check('the same code cannot be redeemed a second time', async () => {
+    await check('the same code lets its own student back in, but no other address', async () => {
       expect(code, 'no code was accepted, nothing to test');
-      const res = await request(PUBLIC_URL, '/api/public/auth/redeem', { method: 'POST', body: { code } });
-      expect(res.status === 401, `expected 401, got HTTP ${res.status}`);
-      expect(res.json?.error?.code === 'INVALID_CODE', `code=${res.json?.error?.code}`);
-      return '401 INVALID_CODE';
+      const back = await request(PUBLIC_URL, '/api/public/auth/redeem', { method: 'POST', body: { code } });
+      expect(back.status === 200 && back.json?.referralToken, `re-entry expected 200, got HTTP ${back.status}`);
+      const other = await request(PUBLIC_URL, '/api/public/auth/otp/request', {
+        method: 'POST',
+        body: { referralToken: back.json.referralToken, email: `other.${studentEmail}` },
+      });
+      expect(other.status === 401, `a different address should be refused, got HTTP ${other.status}`);
+      return 'bound address re-enters, another address gets 401 INVALID_CODE';
     });
   }
 

@@ -259,7 +259,9 @@ The portal inverts the front door:
 1. An **ADA or DRDO employee** signs in to the intranet and issues a **referral code** for a named candidate and level (UG or PG).
 2. The employee gives the code to the student.
 3. The student redeems the code on the public site, verifies their email with a one-time code, and only then gets an application form.
-4. There is **no public "Apply" button** and no open registration. The `OPEN` and `POSTAL` entry channels exist in the database schema but are disabled by policy.
+4. There is **no public "Apply" button** and no open registration.
+
+The paper route also survives: Admin & HR keeps a **receipt register** for college recommendation letters that arrive by post. Recording a letter mints a `POSTAL` referral code (number series `ADA/INT/P/<year>/<n>`) and emails it to the student, so the student joins the same online pipeline. Those codes do not consume an employee's referral quota. The `OPEN` entry channel still exists only as a schema value and is unused.
 
 A referral code looks like `LRDE-26-DEMU-G476`:
 
@@ -267,7 +269,9 @@ A referral code looks like `LRDE-26-DEMU-G476`:
 - `26` — the year;
 - `DEMU-G476` — the eight-character random body and its checksum. The level (UG/PG) is stored with the code in the database; it is not encoded in the string.
 
-The real body is eight symbols from a 32-symbol alphabet that excludes `0/O` and `1/I/L`. Seven are random and the eighth is a checksum, so a mistyped code fails immediately. The server stores only an **HMAC** of the code; the plaintext is shown once, at issue. A code is valid for **45 days**, and the intended quota is **3 codes per calendar year** (the yearly reset is not implemented yet — see §41, item 33). A code can be revoked before it is used. An unverified sponsor from another DRDO lab issues codes that stay inert.
+The real body is eight symbols from a 32-symbol alphabet that excludes `0/O` and `1/I/L`. Seven are random and the eighth is a checksum, so a mistyped code fails immediately. The server stores only an **HMAC** of the code; the plaintext is shown once, at issue. A code is valid for **45 days** from issue, and the quota is **3 codes per calendar year**, reset when the year changes. A code can be revoked before it is used. An unverified sponsor from another DRDO lab issues codes that stay inert.
+
+Once a code has opened an application, it stops being a one-shot token: the same code plus the **same email** signs the student back in to resume the form, answer a correction, accept an offer or fetch the certificate, even after 45 days. A different email is refused, and the OTP is only ever sent to the address that claimed the code.
 
 ### Why this is the most important thing to understand
 
@@ -423,14 +427,14 @@ There is no separate "season setup" screen yet. What exists:
 
 **What the system enforces:**
 
-- The sponsor has not used the annual quota of **3 codes**. The intent is per calendar year, but the reset by year is **not implemented**: `quotaYear` is stored and never compared, so `quotaUsed` only goes down when a code is revoked. After three codes a sponsor stays blocked. See §41.
-- The code expires in **45 days**.
+- The sponsor has not used the annual quota of **3 codes**. The quota is per calendar year: when the stored `quotaYear` is older than the current year, the count resets to zero before the check.
+- The code expires in **45 days** for a new candidate.
 - Only an HMAC of the code is stored. Losing the plaintext means issuing a new code.
-- A code can be revoked before it is used, with a reason; revocation returns the quota.
+- A code can be revoked before it is used, with a reason; revoking a `REFERRED` code returns the quota, revoking a `POSTAL` code does not (it never consumed any).
 - A code from an unverified other-DRDO sponsor is inert at redemption.
 - The code is tied to the issuing lab and level. The candidate cannot change lab or level.
 
-**What the sponsor sees afterwards:** their own codes, each state (`READY`, `BOUND`, `USED`, `REVOKED`, `EXPIRED`), and a revoke action where allowed. Admin & HR does **not** get a full code list; it gets the `/referrals/anomalies` report (gated on `audit:read`).
+**What the sponsor sees afterwards:** their own codes, each state (`READY`, `BOUND`, `USED`, `REVOKED`, `EXPIRED`), and a revoke action where allowed. Admin & HR does **not** get a full code list; it gets the receipt register and the `/referrals/anomalies` report (gated on `audit:read`).
 
 **What is not enforced:** the candidate name/email entered at issue is informational. The code binds to the first email that verifies it. That is deliberate — the code is the bearer token, and the email OTP proves ownership.
 
@@ -445,11 +449,11 @@ There is no separate "season setup" screen yet. What exists:
 **What the system enforces:**
 
 - The code format and checksum are validated before any network call where possible.
-- The code must exist, be unrevoked, unexpired, unused and unbound (or bound to the same email).
-- The sponsor must be verified.
+- The code must exist, be unrevoked and belong to a verified sponsor. An unclaimed code must also be unexpired; a code that already claimed a student stays usable for that student after its 45-day window.
 - The email OTP is valid for **10 minutes**, with at most **5 attempts**.
 - The first verified email **claims** the code atomically. Two tabs with two different emails cannot both win.
-- The same email re-entering the same code **resumes** the existing application instead of creating a duplicate.
+- A claimed code only accepts the email that claimed it: any other address is refused with the same generic `INVALID_CODE`, and the OTP is never sent to it.
+- The same email re-entering the same code **resumes** the existing application instead of creating a duplicate, and can keep doing so for the life of the application (corrections, offer, certificate).
 - One application per email per intake year at redemption; the Aadhaar duplicate check happens at submission, when the last four digits first exist.
 - Redeeming creates the student and the application in one transaction, with status `IN_PROGRESS`.
 
@@ -549,10 +553,10 @@ There is no separate "season setup" screen yet. What exists:
 
 **What the system does:**
 
-- Approving moves `DIRECTOR_DECISION` → `OFFER_ISSUED`, creates or updates the `Offer`, records `decisionAt`, `decisionBy`.
+- Approving is refused with `SEATS_FULL` when the level has no free place. Occupied (`ACCEPTED` … `IN_TRAINING`) and reserved (offer issued, not yet accepted) places both count against **50 UG / 25 PG**. A role holding `capacity:override` (the Director) may pass `capacityOverride: true`; the override is audited. `COMPLETED` and `CERTIFICATE_ISSUED` no longer occupy a seat, because the guideline limit is concurrent trainees.
 - Rejecting moves to `REJECTED` with a reason.
 - The offer has a PDF (offer letter) available to staff and the student.
-- A `capacityOverride` flag exists and is recorded in the audit reason, but **approval does not block when the seat ledger is full**. The 50/25 limits are reported, not enforced. See §29.
+- The packet QR codes on generated certificates always point at the **public** verifier, never at the intranet address.
 
 **What the student sees:** the offer, the reporting date, and Accept / Decline. They can also download the offer PDF.
 
@@ -565,7 +569,7 @@ There is no separate "season setup" screen yet. What exists:
 1. **Verify joining documents** — moves `ACCEPTED` → `DOCUMENT_VERIFIED`. This is a manual verification by Security; the service does **not** check that police-clearance or ID files were uploaded.
 2. **Issue security pass** — records the pass number and moves to `IN_TRAINING` (the `SECURITY_PASS` status is skipped in the stored status, though the audit names the action).
 
-**What the paper requires that the portal does not yet enforce:** the Police Clearance Certificate and photo ID are not required uploads, and the countersigned undertaking is optional. The schema has fields for the first two, but no screen drives them. This is a real gap against Annexure II, item 1. See §29.
+**What the paper requires that the portal does not yet enforce:** the Police Clearance Certificate and photo ID are not required uploads, and the countersigned undertaking is optional. Security can now open the three reporting-day document kinds (`POLICE_CLEARANCE`, `ID_PROOF`, `UNDERTAKING`) on packets in its scope, but no rule blocks `DOCUMENT_VERIFIED` when one is missing. This remains a real gap against Annexure II, item 1. See §29.
 
 **No-show sweep:** every hour, the internal process looks for `OFFER_ISSUED` or `ACCEPTED` applications whose reporting date has passed, marks them `CANCELLED` with a `NO_SHOW` reason, audits it, and queues a notification.
 
@@ -575,9 +579,9 @@ There is no separate "season setup" screen yet. What exists:
 
 **What they do:** enter a month (`YYYY-MM`), present days and total working days; or import a CSV of up to 500 rows with per-row errors.
 
-**What the system does:** upserts one `Attendance` row per application per month, records who entered it and when, and audits it. The attendance report and CSV export cover a month.
+**What the system does:** upserts one `Attendance` row per application per month, records who entered it and when, and audits it. The attendance report and CSV export cover a month. A guide can still correct a month after the trainee is marked complete, until the certificate is issued.
 
-**What is not enforced:** the **100% attendance** rule. The data is recorded, but `completeTraining` does not check attendance totals, and `issueCertificate` does not either. A guide can mark a trainee complete with less than 100%. This is the clearest policy gap in the training phase. See §29.
+**What is now enforced:** certificate issuance checks the **100% attendance** rule. Every recorded month must show `presentDays === totalDays`, and at least one month must exist; otherwise `issueCertificate` refuses with `ATTENDANCE_MISSING` or `ATTENDANCE_BELOW_100`. Completion itself is not gated, because the guide may finish the training before the last month's attendance is filed. See §29.
 
 ## 24. Stage 10 — Completion and certificate
 
@@ -588,6 +592,7 @@ There is no separate "season setup" screen yet. What exists:
 **What the system enforces:**
 
 - The application must be `COMPLETED`.
+- Attendance must exist for every training month and be **100%** in each (`ATTENDANCE_MISSING` / `ATTENDANCE_BELOW_100`).
 - Only one certificate per application; a second attempt returns `CERTIFICATE_EXISTS`.
 - The default serial is `ADA/CERT/<year>/<0001>`, allocated from the certificate count, with an optional override.
 - The certificate PDF contains the trainee name, degree, discipline, topic, lab, dates, guide signature line and Director (Admin & HR) signature line, with a QR code.
@@ -682,19 +687,18 @@ A `COMMITTEE` account gets 403 on `/api/staff/config`; sending `role: "ADMIN_HR"
 
 These are not bugs in the sense of "the code crashes". They are places where the portal records data but does not yet impose the paper rule. A pilot can still run, but the staff must enforce these manually.
 
-1. **Duration bands.** The form allows 4–52 weeks for both levels. The policy says 12–20 weeks for UG and 6–12 months for PG. Add a level-aware validation if the Director wants the form to enforce it.
-2. **Seat capacity.** The ledger reports 50 UG / 25 PG and per-directorate numbers, but the Director can approve beyond capacity. The `capacityOverride` flag is recorded, not gated. Add a check in `directorDecision` or make the override explicit.
-3. **100% attendance.** Attendance is recorded month by month, but completion and certificate issuance do not check it. Add a rule at `completeTraining` or `issueCertificate`.
-4. **Police clearance and photo ID.** The `Joining` model has the fields; no route or screen requires the uploads, and `verifyJoiningDocuments` does not check them. Add a student upload step after acceptance and a Security check before `DOCUMENT_VERIFIED`.
-5. **Countersigned undertaking.** The student can upload it, but nothing requires it and nothing records that the Principal/HOD countersigned it. Add it to the reporting checklist if the policy requires it.
-6. **Guide clearance evidence.** The guide can mark complete, but there is no clearance form/upload. If audit needs the paper clearance, add a `CLEARANCE` document kind or a signed PDF.
-7. **CGPA/college eligibility.** The system does not know a CGPA cutoff or a list of recognised colleges. Admin & HR decides. That may be the right choice; document it.
-8. **Employee-child preference.** The flag is captured but not used. Decide whether it should affect ranking, and if so, where.
-9. **Report copy to the Technology/Project Director.** No workflow. Add a `PROGRESS_REPORT` requirement if the guide must confirm it.
-10. **Manual cancellation.** `CANCELLED` is a valid transition but only the no-show sweep uses it. Admin & HR cannot cancel a case from the UI.
-11. **Expiry.** `EXPIRED` is a valid application state but no timer moves applications there. Referral expiry is enforced separately at redemption.
-12. **December advertisement.** The portal has no seasonal scheduling; the landing page is always live.
-13. **Certificate signatory.** The PDF prints signature lines. It is not an e-signature. Issuance permission includes Admin & HR, matching the department's role, while the paper says the certificate is signed by the Director (Admin & HR).
+**Enforced since the first draft** (kept here so the change is visible): the **duration bands** (UG 12–20 weeks, PG 26–52 weeks) are checked on submit and edit; the **50 UG / 25 PG seat limit** is checked in `directorDecision` with an audited override for the Director; and the **100% attendance** rule is checked at certificate issuance. Role scoping now covers packet reads, PDFs and guide/committee actions (see §41).
+
+1. **Police clearance and photo ID.** Security can open those document kinds, but no route or screen requires the uploads, and `verifyJoiningDocuments` does not check them. Add a student upload step after acceptance and a Security check before `DOCUMENT_VERIFIED`.
+2. **Countersigned undertaking.** The student can upload it, but nothing requires it and nothing records that the Principal/HOD countersigned it. Add it to the reporting checklist if the policy requires it.
+3. **Guide clearance evidence.** The guide can mark complete, but there is no clearance form/upload. If audit needs the paper clearance, add a `CLEARANCE` document kind or a signed PDF.
+4. **CGPA/college eligibility.** The system does not know a CGPA cutoff or a list of recognised colleges. Admin & HR decides. That may be the right choice; document it.
+5. **Employee-child preference.** The flag is captured but not used. Decide whether it should affect ranking, and if so, where.
+6. **Report copy to the Technology/Project Director.** No workflow. Add a `PROGRESS_REPORT` requirement if the guide must confirm it.
+7. **Manual cancellation.** `CANCELLED` is a valid transition but only the no-show sweep uses it. Admin & HR cannot cancel a case from the UI.
+8. **Expiry.** `EXPIRED` is a valid application state but no timer moves applications there. Referral expiry is enforced separately at redemption.
+9. **December advertisement.** The portal has no seasonal scheduling; the landing page is always live.
+10. **Certificate signatory.** The PDF prints signature lines. It is not an e-signature. Issuance permission includes Admin & HR, matching the department's role, while the paper says the certificate is signed by the Director (Admin & HR).
 
 ## 30. The data model in plain English
 
@@ -951,10 +955,10 @@ docker compose up -d db
 npm test
 ```
 
-44 tests:
+65 tests (9 files):
 
 - **Hermetic:** RBAC, zone split, TOTP, PDF/feature flags.
-- **Postgres-backed:** login flow, workflow lifecycle. These run as the real runtime roles, so a missing grant fails an assertion instead of surfacing as a 500. They clean up their own rows and use the dev database — there is no separate `ada_portal_test` yet.
+- **Postgres-backed:** login flow, workflow lifecycle, access scope, receipt register, guideline rules. These run as the real runtime roles, so a missing grant fails an assertion instead of surfacing as a 500. They clean up their own rows and use the dev database — there is no separate `ada_portal_test` yet.
 
 No browser E2E. No CI.
 
@@ -1037,17 +1041,17 @@ curl --http1.1 --retry 5 --retry-all-errors -H "Expect:" ...
 
 ## 39. Screenshots
 
-Current UI, captured from the running demo stack on 27 Nov 2026. Demo data only.
+Current UI, captured from the running demo stack on 8 Dec 2026. Demo data only.
 
 | File | What it shows |
 |---|---|
-| `docs/ui/01-public-landing.jpeg` | Public landing: crests, two CTAs, eligibility facts |
+| `docs/ui/01-public-landing.jpeg` | Public landing: crests, intake badge, two CTAs |
 | `docs/ui/02-status-check-form.jpeg` | Status check form |
-| `docs/ui/03-status-check-result.jpeg` | Status result card |
-| `docs/ui/04-staff-login-email-otp.jpeg` | Staff login, email OTP step |
+| `docs/ui/03-status-check-result.jpeg` | Status result with the stage rail |
+| `docs/ui/04-staff-login-email-otp.jpeg` | Staff login, mailbox code step with the development-code box |
 | `docs/ui/05-staff-login-totp.jpeg` | Staff login, authenticator step |
-| `docs/ui/06-staff-applications-inbox.jpeg` | Admin & HR inbox with status filters |
-| `docs/ui/07-application-packet.jpeg` | Packet dialog with actions, profile, documents, revisions |
+| `docs/ui/06-staff-applications-inbox.jpeg` | Admin & HR applications list with filters and search |
+| `docs/ui/07-application-packet.jpeg` | Packet action panel (verify letter, screening, return, reject) and case details |
 
 `docs/OFFICE-RUNBOOK.md` is the one-page office version.
 
@@ -1061,29 +1065,40 @@ Current UI, captured from the running demo stack on 27 Nov 2026. Demo data only.
 |---|---|
 | Milestones M0–M6 | Implemented |
 | Public zone | Landing, guidelines, FAQ, downloads, status check, certificate verify, redeem, form, offer, documents, PDFs |
-| Internal zone | Login, inbox, packet, referrals, seats, attendance, audit, staff, sponsors, account |
+| Internal zone | Login, applications, packet, receipt register, referrals, seats, attendance, audit, staff, sponsors, account |
 | State machine | 20 statuses, service-owned transitions, side exits |
 | Auth | Staff email OTP + TOTP; student referral + email OTP; server sessions |
-| Permissions | 8 roles, server-resolved, per-route gates; packet/actor scoping is incomplete (§41, items 31–32) |
-| Documents | Upload, versioning, encryption, hash, verification field |
-| PDFs | Summary, offer, certificate, recommendation template |
+| Permissions | 8 roles, server-resolved, per-route gates; packet reads, PDFs, downloads and guide/committee actions are actor-scoped (404 outside scope) |
+| Documents | Upload, versioning, encryption, hash, verification field; Security limited to reporting-day kinds |
+| PDFs | Summary, offer, certificate, college recommendation letter |
 | Notifications | Queued; delivered with SMTP |
 | Audit | Every transition, actor/role/IP/before/after/reason |
-| Security | Zone split, CSRF, rate limits, alerting, Aadhaar minimisation |
-| Tests | 44 API tests green on 27 Nov 2026 |
-| Offline bundle | Built, installer verified, both zones healthy, release published |
-| Seed | 7 staff, 3 student codes, 20 applications at every stage |
+| Security | Zone split, CSRF, rate limits (per mailbox and per network), alerting, Aadhaar minimisation |
+| Tests | 65 API tests green on 8 Dec 2026 |
+| Offline bundle | Built, installer verified, both zones healthy, release published (v1.0.0 predates this integration) |
+| Seed | 7 staff, 3 student codes, 20 applications at every stage, 1 certificate |
 
-**Verified on 27 Nov 2026** against a clean database:
+**Verified on 8 Dec 2026** against a clean database built from the current tree:
 
 - Container seed: 7 users / 23 students / 20 applications / 5 referral codes.
-- `verify`: every check PASS (staff 3-step login, role gates, CSRF, 20/20 statuses).
-- `--student`: redeem → OTP → pre-filled form → reuse refused.
+- `verify --student`: every check PASS (staff 3-step login, role gates, CSRF, 20/20 statuses, redeem → OTP → pre-filled form, re-entry only for the bound address).
 - All 20 status lookups matched; wrong DOB returned `APPLICATION_NOT_FOUND`.
-- Certificate `ADA/CERT/2026/0017` verified and its PDF returned 200.
-- Offline installer exited 0; images load as `linux/amd64`; both zones healthy.
+- Certificate verified and its PDF returned 200.
+- Public and staff SPAs loaded with no console errors; each staff page rendered for Admin & HR.
 
 ## 41. Gap register
+
+### Closed since the first draft
+
+| Was | Gap | Now |
+|---|---|---|
+| 8 | Duration bands not enforced | `durationProblem` checks UG 12–20 / PG 26–52 weeks on submit and edit (`DURATION_NOT_PERMITTED`) |
+| 9 | Capacity reported, not gated | `directorDecision` refuses with `SEATS_FULL`; Director override is audited (`capacity:override`); completed trainees free their seat |
+| 10 | 100% attendance not checked | `issueCertificate` refuses `ATTENDANCE_MISSING` / `ATTENDANCE_BELOW_100`; attendance is still editable while `COMPLETED` |
+| 26 | `dashboard.tsx` was 2,063 lines | Split into `AppShell`, `pages/*` and shared `ui.tsx` |
+| 31 | Packet routes not permission-gated | `applicationScope` + `assertApplicationInScope` on every packet read, PDF and download; 404 for out-of-scope ids. Security may open only reporting-day document kinds |
+| 32 | Guide/committee actions not assignment-scoped | Same scope check on the `/applications/:id` tree and on the attendance CSV import |
+| 33 | Sponsor quota never reset | Quota resets when `quotaYear` is older than the current year; revocation refunds only `REFERRED` codes |
 
 ### Blocking before real use
 
@@ -1095,7 +1110,7 @@ Current UI, captured from the running demo stack on 27 Nov 2026. Demo data only.
 | 4 | **Other-lab sponsors have no public portal** | `ROLE_ZONE.SPONSOR = internal`, so a non-ADA nodal officer cannot self-serve. Their account must be created by Admin & HR and verified in the Sponsors tab. Decide: build a limited public sponsor portal or record the v1 decision. |
 | 5 | **Background jobs are in-process intervals** | Notification dispatch (60 s), security alerts (5 min), no-show sweep (1 h). Fine for one container; duplicates and no retry/backoff if scaled. Adopt `pg-boss` or document single-instance operation. |
 | 6 | **No rehearsed restore on the real host** | `backup.ps1` / `restore.ps1` exist; no restore against production-like data has been recorded. Do one and write down the time. |
-| 7 | **Legal approval** | Referral-only vs the signed guidelines. Not a code change. Do not announce the portal as the official process until the Director (Admin & HR) approves it in writing. |
+| 7 | **Legal approval** | Referral-only and the receipt-register route vs the signed guidelines. Not a code change. Do not announce the portal as the official process until the Director (Admin & HR) approves it in writing. |
 
 ### Policy rules the portal records but does not enforce
 
@@ -1103,59 +1118,52 @@ These are the gaps from §29, repeated here as a work list:
 
 | # | Gap | Suggested fix |
 |---|---|---|
-| 8 | Duration bands (UG 12–20 weeks, PG 6–12 months) are not enforced | Make `durationWeeks` level-aware in the shared schema and form |
-| 9 | 50 UG / 25 PG capacity is reported, not gated | Check the seat ledger in `directorDecision`; require an explicit override |
-| 10 | 100% attendance is not checked before completion/certificate | Gate `completeTraining` or `issueCertificate` on attendance totals |
-| 11 | Police clearance + photo ID are not required uploads | Add the upload step after acceptance and a Security check before `DOCUMENT_VERIFIED` |
-| 12 | Countersigned undertaking is optional | Require it at reporting if the policy demands it |
-| 13 | Guide clearance has no document | Add a clearance upload or a signed clearance PDF |
-| 14 | Employee-child flag is captured but unused | Decide the ranking/preference rule, or document that it is manual |
-| 15 | No manual cancellation route | Add an Admin & HR cancel action with a reason |
-| 16 | `EXPIRED` applications never occur | Add the timer, or remove the state from the UI copy |
-| 17 | `SECURITY_PASS` status is skipped | Either persist it or remove it from the diagram |
-| 18 | December advertisement is not scheduled | Add a season/notice setting, or accept an always-on page |
+| 8 | Police clearance + photo ID are not required uploads | Add the upload step after acceptance and a Security check before `DOCUMENT_VERIFIED` |
+| 9 | Countersigned undertaking is optional | Require it at reporting if the policy demands it |
+| 10 | Guide clearance has no document | Add a clearance upload or a signed clearance PDF |
+| 11 | Employee-child flag is captured but unused | Decide the ranking/preference rule, or document that it is manual |
+| 12 | No manual cancellation route | Add an Admin & HR cancel action with a reason |
+| 13 | `EXPIRED` applications never occur | Add the timer, or remove the state from the UI copy |
+| 14 | `SECURITY_PASS` status is skipped | Either persist it or remove it from the diagram |
+| 15 | December advertisement is not scheduled | Add a season/notice setting, or accept an always-on page |
 
 ### Screens and flows still thin
 
 | # | Gap | Detail |
 |---|---|---|
-| 19 | Printable reporting-day checklist | Security needs a sheet to tick at the desk; data exists in the packet, not as a printable form |
-| 20 | Printable committee packet + revision diff | Scoring works; no single print-formatted packet and no revision diff in the UI |
-| 21 | Missing hosted downloads | Annexure I, undertaking format, application format and certificate format are not hosted; only guidelines, Annexure II and generated documents are |
-| 22 | Reason codes / templates / caps not configurable | `return_for_correction_days`, `edit_cap_per_day`, reason codes and letter templates are not exposed |
-| 23 | Sponsor visibility is partial | The sponsor sees codes and states; "every edit by their student" is not a per-student timeline |
+| 16 | Printable reporting-day checklist | Security needs a sheet to tick at the desk; data exists in the packet, not as a printable form |
+| 17 | Printable committee packet + revision diff | Scoring works; no single print-formatted packet and no revision diff in the UI |
+| 18 | Missing hosted downloads | Annexure I, undertaking format, application format and certificate format are not hosted; only guidelines, the college recommendation format and generated documents are |
+| 19 | Reason codes / templates / caps not configurable | `return_for_correction_days`, `edit_cap_per_day`, reason codes and letter templates are not exposed |
+| 20 | Sponsor visibility is partial | The sponsor sees codes and states; "every edit by their student" is not a per-student timeline |
+| 21 | Receipt register is append-only | A typo in a college name/letter reference cannot be corrected in the UI; the code can be revoked, but the register row stays. Add an edit-with-audit or a voided flag |
 
 ### Engineering
 
 | # | Gap | Detail |
 |---|---|---|
-| 24 | No browser E2E | Add Playwright for (a) redeem → submit → edit lock, (b) Admin & HR screen → decision |
-| 25 | No CI | Add GitHub Actions: typecheck, test, build |
-| 26 | `dashboard.tsx` is ~2,063 lines | One component with eight tabs and all dialogs; split by tab before adding features |
-| 27 | No object storage / signed URLs | Documents live on a mounted volume, encrypted, served by authenticated routes; revisit for multi-host |
-| 28 | No separate test database | Postgres tests use the dev DB and clean up their own rows; a dedicated `ada_portal_test` would remove the coupling |
-| 29 | Accessibility audit | Semantic markup and labels exist, but no axe/Lighthouse or keyboard pass is recorded |
-| 30 | Stale docs | `GAP-ANALYSIS.md` says security alerting is missing (it exists) and says 23 tests (there are 44). Update it or defer to this file |
-| 31 | **Packet routes are not permission-gated** | `GET /casework/applications`, `GET /casework/applications/:id`, `/summary-pdf`, `/offer-pdf`, `/certificate-pdf` have no `requirePermission`. Any internal session can enumerate and read every packet. Add permission checks and actor scoping (own referrals, assigned trainees, own directorate, assigned batch). |
-| 32 | **Guide and committee actions are not assignment-scoped** | `enterAttendance`, `completeTraining` and `submitCommitteeReview` check status/role but not that the guide is assigned or the reviewer is on the batch. Add the assignment check. |
-| 33 | **Sponsor quota never resets by year** | `quotaYear` is written once and never compared; `quotaUsed` is only decremented by revocation. Add the reset (or a rolling window) and a test. |
-| 34 | **No all-codes view for Admin & HR** | The referral list is sponsor-only; Admin & HR has only the anomaly report. Add an oversight list if the department needs to audit codes. |
+| 22 | No browser E2E | Add Playwright for (a) redeem → submit → edit lock, (b) Admin & HR screen → decision |
+| 23 | No CI | Add GitHub Actions: typecheck, test, build |
+| 24 | No object storage / signed URLs | Documents live on a mounted volume, encrypted, served by authenticated routes; revisit for multi-host |
+| 25 | No separate test database | Postgres tests use the dev DB and clean up their own rows; a dedicated `ada_portal_test` would remove the coupling |
+| 26 | No separate test database | Postgres tests use the dev DB and clean up their own rows; a dedicated `ada_portal_test` would remove the coupling |
+| 27 | Accessibility audit | Semantic markup and labels exist, but no axe/Lighthouse or keyboard pass is recorded |
+| 27 | **No all-codes view for Admin & HR** | The referral list is sponsor-only; Admin & HR has the receipt register and the anomaly report. Add an oversight list if the department needs to audit every code |
 
 ## 42. Suggested roadmap
 
 Each item is independently shippable. Do them in this order unless the Director says otherwise.
 
 1. **Configuration tab** — back it with the existing `/api/staff/config` and `/api/staff/users` APIs; gate on `config:write`. This closes the most visible product gap.
-2. **Enforce the policy in the form and the decision** — level-aware duration, seat capacity gate, 100% attendance check. These are small, testable changes.
-3. **Reporting-day document gate** — police clearance + ID upload, Security checks before `DOCUMENT_VERIFIED`.
-4. **M7 upload security** — quarantine directory + ClamAV, `scan_status` transitions, reject `INFECTED`, short-lived download tokens, document panel in the packet.
-5. **RLS migration** for `applications`, `students`, `documents`, `reviews`, with tests that prove one directorate cannot read another's rows.
-6. **Durable jobs** — `pg-boss` for notifications, alerts and the no-show sweep, or an explicit single-instance note.
-7. **Playwright + CI** for the two critical flows.
-8. **Printable artefacts** — reporting-day checklist and committee packet, print CSS, no new dependencies.
-9. **Split `dashboard.tsx`** by tab.
-10. **Rehearse backup/restore** on the office PC; record times in `TESTING.md`.
-11. **Get the legal decision** on referral-only entry, then update the guidelines/landing copy to match.
+2. **Reporting-day document gate** — police clearance + ID upload, Security checks before `DOCUMENT_VERIFIED`.
+3. **M7 upload security** — quarantine directory + ClamAV, `scan_status` transitions, reject `INFECTED`, short-lived download tokens, document panel in the packet.
+4. **RLS migration** for `applications`, `students`, `documents`, `reviews`, with tests that prove one directorate cannot read another's rows.
+5. **Durable jobs** — `pg-boss` for notifications, alerts and the no-show sweep, or an explicit single-instance note.
+6. **Playwright + CI** for the two critical flows.
+7. **Printable artefacts** — reporting-day checklist and committee packet, print CSS, no new dependencies.
+8. **Rehearse backup/restore** on the office PC; record times in `TESTING.md`.
+9. **Get the legal decision** on referral-only entry and the receipt-register route, then update the guidelines/landing copy to match.
+10. **Receipt-register corrections and code oversight** — allow an audited edit/void of a register row, and an Admin & HR list of every code if the department wants it.
 
 ## 43. Traps for the next engineer
 

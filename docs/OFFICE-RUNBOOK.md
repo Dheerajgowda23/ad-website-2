@@ -35,8 +35,8 @@ Linux/macOS is the same with `./scripts/install.sh`.
 docker compose -f docker-compose.intranet.yml --profile tools run --rm -T verify
 ```
 
-Every line must say PASS. Add `--student` to walk redeem → OTP → pre-filled form → code refused on
-reuse; that consumes one referral code.
+Every line must say PASS. Add `--student` to walk redeem → OTP → pre-filled form → re-entry only for
+the bound address; that does not consume a referral code.
 
 Open `http://localhost:4000` (students) and `http://localhost:4001` (staff).
 

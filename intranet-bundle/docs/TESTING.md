@@ -102,19 +102,21 @@ docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools 
 
 It takes the first seeded student code that has not been spent yet (the three in section 5), redeems
 it on the public zone, requests and verifies the mailbox code, proves the form opens with that
-student's profile already filled in, and finally proves the same code cannot be redeemed twice:
+student's profile already filled in, and finally proves the code lets that same student back in while
+another email address is refused:
 
 ```
 [6] Student journey on the public zone
   PASS  a seeded student code is accepted and names the sponsor  (LRDE-26-DEMU-G239 (LRDE UG), sponsored by Vikram Shetty)
-  PASS  the student verifies the mailbox code and gets a session  (new application created)
+  PASS  the student verifies the mailbox code and gets a session  (resumed an existing application)
   PASS  the form opens with the seeded student profile filled in  (Sneha Kulkarni, RV College of Engineering, IN_PROGRESS, editable=true)
-  PASS  the same code cannot be redeemed a second time  (401 INVALID_CODE)
+  PASS  the same code lets its own student back in, but no other address  (bound address re-enters, another address gets 401 INVALID_CODE)
 ```
 
-Each run spends one code and creates that student's application, so three runs is the maximum on one
-database. It does not touch the sponsor's quota. `--issue-referral` alone only mints and prints a
-fresh code, and changes nothing else.
+A code that has already opened an application stays usable by the email that claimed it, so the
+journey can be run many times; later runs resume the existing application instead of creating a new
+one. It does not touch the sponsor's quota. `--issue-referral` alone only mints and prints a fresh
+code, and changes nothing else.
 
 ---
 
@@ -215,10 +217,11 @@ Synopsis to paste (under 150 words):
 - `…G476`: Web dashboard that replays post-flight telemetry with synchronised parameter plots, event markers and a shared timeline for test engineers.
 - `…G58D`: Ply-orientation study of a composite UAV wing to push flutter speed up without adding mass, validated against a reduced-order aeroelastic model.
 
-Each code is single use: once a student has signed in with it, it cannot be redeemed again (the
-portal answers `401 INVALID_CODE`, deliberately without saying whether it is used, expired or
-revoked). Re-running the seed does not revive it. When all three are spent, reset the demo database
-(section 9) to get them back - they are the same three codes.
+A code stays usable by the student who claimed it: the same code and the same email open the
+existing application again (to finish the form, answer a correction, accept an offer or fetch the
+certificate). A different email is refused with `401 INVALID_CODE`, deliberately without saying
+whether the code is used, expired or revoked. Re-running the seed does not change any of this, and
+the journey can be repeated as often as needed.
 
 To prove this flow without a browser, run the `--student` command in section 2. To mint an extra code
 from the sponsor side instead:

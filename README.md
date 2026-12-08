@@ -11,7 +11,9 @@ CODE-HANDOFF contract for the milestone list.
 
 **Start with [`HANDOFF.md`](HANDOFF.md)** for the complete explanation: the paper process, the
 online process, the role-by-role flow, the data model, and the gap list. The one-page office
-version is [`docs/OFFICE-RUNBOOK.md`](docs/OFFICE-RUNBOOK.md).
+version is [`docs/OFFICE-RUNBOOK.md`](docs/OFFICE-RUNBOOK.md). To run the portal on a Windows PC
+**without Docker** (Node.js + PostgreSQL binaries), follow
+[`docs/RUN-AND-DEPLOY.md`](docs/RUN-AND-DEPLOY.md).
 
 ```
 apps/api            Express 5 + TypeScript, ZONE=public|internal, Prisma 6
@@ -124,8 +126,8 @@ Windows (PowerShell):
    ```powershell
    docker compose --profile tools run --rm -T verify
    ```
-   Every line must say PASS. Add `--student` to also walk the full student journey (that uses one
-   referral code, so reset afterwards if you want all three codes unused).
+   Every line must say PASS. Add `--student` to also walk the full student journey (the code is
+   reusable by the same student, so repeat runs resume the existing application).
 
 On macOS/Linux the only difference is step 3: `cp .env.example .env`.
 
