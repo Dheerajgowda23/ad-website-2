@@ -41,53 +41,6 @@ export const LandingPage: React.FC = () => {
     ['09', 'Certificate Issued', 'Download with QR verification'],
   ];
 
-  // ADA's departments, from the organisation chart (names of post-holders
-  // change, so only department names are shown here).
-  const divisionGroups: { group: string; blurb: string; items: [string, string][] }[] = [
-    {
-      group: 'Technology Directorates',
-      blurb: 'The technology directorates that design and develop ADA aircraft systems.',
-      items: [
-        ['Avionics & Weapon Systems', 'Mission avionics, sensors and weapon integration.'],
-        ['Propulsion Systems', 'Engines and propulsion for combat aircraft.'],
-        ['General Systems', 'Aircraft systems such as hydraulics, fuel and environmental control.'],
-        ['Control Laws', 'Flight control laws and their design.'],
-        ['Air Frame', 'Airframe structures design and development.'],
-        ['Advanced Technology Development', 'Future technologies for next-generation aircraft.'],
-        ['Information & Computing Technology', 'Software, simulation and computing systems.'],
-        ['Aerodynamics & Performance', 'Aerodynamic design, wind-tunnel work and performance analysis.'],
-        ['Independent Verification & Validation', 'Independent testing and validation of systems.'],
-        ['Quality Assurance & System Effectiveness', 'Quality, reliability and system effectiveness.'],
-        ['Product Support & Productionisation', 'Production support for inducted aircraft.'],
-        ['Aircraft Health Management & Instrumentation', 'Health monitoring and instrumentation systems.'],
-        ['Integrated Flight Control System', 'Integrated flight control system development.'],
-        ['Materials Technology', 'Aerospace materials and processes.'],
-        ['Vigilance & Cyber Security', 'Vigilance and cyber security.'],
-      ],
-    },
-    {
-      group: 'Project Directorates',
-      blurb: 'The aircraft programmes led from ADA.',
-      items: [
-        ['LCA Tejas', 'Design and development of the Light Combat Aircraft (Tejas).'],
-        ['LCA Air Force Mk2', 'The Mk2 variant for the Indian Air Force.'],
-        ['Naval Combat Aircraft', 'Carrier-based combat aircraft programme.'],
-        ['Advanced Medium Combat Aircraft', 'Advanced stealth combat aircraft programme (AMCA).'],
-        ['Flight Test', 'Flight testing of ADA-developed aircraft.'],
-      ],
-    },
-    {
-      group: 'Admin, Planning, MM & Finance',
-      blurb: 'Corporate directorates that run the organisation — including internship intake under Admin & HR.',
-      items: [
-        ['Admin & HR', 'Administration and human resources; internship intake sits here.'],
-        ['Planning & Service Interactions & PR', 'Planning, services coordination and public relations.'],
-        ['Material Management', 'Procurement and material management.'],
-        ['Finance & Accounts', 'Finance and accounts.'],
-      ],
-    },
-  ];
-
   return (
     <div className="min-h-screen blueprint-bg text-slate-800 flex flex-col font-sans selection:bg-blue-600 selection:text-white relative">
       {/* Main Navbar */}
@@ -365,38 +318,27 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Divisions and departments at ADA (from the organisation chart) */}
-      <section className="py-20 bg-white border-b border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
-                Organisation of ADA
-              </span>
-              <h2 className="serif-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Core Divisions at ADA
-              </h2>
-            </div>
-            <p className="text-sm text-slate-500 max-w-md">
-              ADA's technology directorates, project directorates and corporate departments.
-              Selected students are allotted to a department by Admin &amp; HR.
+      {/* Divisions teaser — the full slide lives at /divisions */}
+      <section className="py-14 bg-white border-b border-slate-200/80">
+        <div className="mx-auto max-w-7xl px-6 lg:px-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
+              Organisation of ADA
+            </span>
+            <h2 className="serif-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Core Divisions at ADA
+            </h2>
+            <p className="mt-2 text-sm text-slate-500 max-w-xl">
+              ADA's technology directorates and project directorates — see the departments and
+              what each one works on.
             </p>
           </div>
-
-          {divisionGroups.map((group) => (
-            <div key={group.group} className="mb-10 last:mb-0">
-              <h3 className="text-base font-bold text-slate-900">{group.group}</h3>
-              <p className="mt-1 mb-4 text-sm text-slate-500">{group.blurb}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {group.items.map(([name, detail]) => (
-                  <div key={name} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 hover:border-blue-300 hover:bg-white hover:shadow-md transition">
-                    <h4 className="text-sm font-bold text-slate-900">{name}</h4>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{detail}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+          <Link
+            to="/divisions"
+            className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+          >
+            View core divisions &rarr;
+          </Link>
         </div>
       </section>
 
@@ -590,6 +532,11 @@ export const LandingPage: React.FC = () => {
           <div>
             <div className="font-semibold text-white mb-3">Portal Navigation</div>
             <ul className="space-y-2">
+              <li>
+                <Link to="/divisions" className="hover:text-white transition">
+                  Core Divisions
+                </Link>
+              </li>
               <li>
                 <Link to="/guidelines" className="hover:text-white transition">
                   Guidelines &amp; Policy
