@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ROUTE_STAGES,
   STATUS_LABELS,
@@ -30,6 +30,12 @@ export const formatDate = (value: string | Date | null | undefined): string => {
   }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '—' : DATE.format(date);
+};
+
+/** Today as YYYY-MM-DD in local time (for date fields). */
+export const todayIso = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 export const StatusBadge = ({ status }: { status: string }) => {
@@ -74,6 +80,272 @@ export const RouteBar = ({ status }: { status: ApplicationStatus }) => {
         );
       })}
     </ol>
+  );
+};
+
+/* ---- Date field -------------------------------------------------------- */
+
+/**
+ * DD/MM/YYYY segmented input with a calendar popup.
+ *
+ * The native `<input type="date">` renders in the OS/browser locale: on
+ * en-US Windows it is MM/DD/YYYY, so an Indian DOB like 18/04 cannot even be
+ * typed. This field always speaks DD/MM/YYYY and keeps the value as
+ * YYYY-MM-DD, so every API payload stays unchanged.
+ */
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+interface DateParts {
+  d: string;
+  m: string;
+  y: string;
+}
+
+const dateParts = (value: string): DateParts => {
+  const [y = '', m = '', d = ''] = (value || '').split('-');
+  return { d, m, y };
+};
+
+const partsToIso = (p: DateParts): string | null => {
+  const d = Number(p.d);
+  const m = Number(p.m);
+  const y = Number(p.y);
+  if (!p.d || !p.m || p.y.length !== 4 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+};
+
+export const DateField = ({
+  id,
+  value,
+  onChange,
+  min,
+  max,
+  disabled = false,
+  invalid = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (iso: string) => void;
+  min?: string;
+  max?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+}) => {
+  const [parts, setParts] = useState<DateParts>(() => dateParts(value));
+  const [open, setOpen] = useState(false);
+  const [cursor, setCursor] = useState(() => {
+    const t = new Date();
+    return { y: t.getFullYear(), m: t.getMonth() + 1 };
+  });
+  const dayRef = useRef<HTMLInputElement>(null);
+  const monthRef = useRef<HTMLInputElement>(null);
+  const yearRef = useRef<HTMLInputElement>(null);
+
+  // External changes (form reset, server value) re-seed the segments; typing a
+  // complete date emits it and lands back here with the same parts.
+  useEffect(() => {
+    setParts(dateParts(value));
+  }, [value]);
+
+  const commit = (next: DateParts) => {
+    setParts(next);
+    const iso = partsToIso(next);
+    if (iso && (!min || iso >= min) && (!max || iso <= max)) onChange(iso);
+    else if (!next.d && !next.m && !next.y) onChange('');
+  };
+
+  const setPart = (key: keyof DateParts, raw: string, maxLen: number, next?: () => HTMLInputElement | null) => {
+    const v = raw.replace(/\D/g, '').slice(0, maxLen);
+    commit({ ...parts, [key]: v });
+    if (v.length === maxLen && next) {
+      const el = next();
+      el?.focus();
+      el?.select();
+    }
+  };
+
+  const openCalendar = () => {
+    const iso = partsToIso(parts) ?? (value && partsToIso(dateParts(value)));
+    if (iso) {
+      const p = dateParts(iso);
+      setCursor({ y: Number(p.y), m: Number(p.m) });
+    }
+    setOpen((o) => !o);
+  };
+
+  const shiftMonth = (delta: number) =>
+    setCursor(({ y, m }) => {
+      const total = y * 12 + (m - 1) + delta;
+      return { y: Math.floor(total / 12), m: (total % 12) + 1 };
+    });
+
+  const firstWeekday = new Date(Date.UTC(cursor.y, cursor.m - 1, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(cursor.y, cursor.m, 0)).getUTCDate();
+  const todayIso = (() => {
+    const t = new Date();
+    return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
+  })();
+
+  const segClass = `field num px-1 text-center ${invalid ? 'field-error' : ''}`;
+
+  return (
+    <div className="relative">
+      <div className="flex items-center gap-1">
+        <input
+          id={id}
+          ref={dayRef}
+          className={`${segClass} w-14`}
+          inputMode="numeric"
+          placeholder="DD"
+          aria-label="Day"
+          maxLength={2}
+          value={parts.d}
+          disabled={disabled}
+          onChange={(e) => setPart('d', e.target.value, 2, () => monthRef.current)}
+          onFocus={(e) => e.target.select()}
+        />
+        <span aria-hidden="true" className="text-muted">/</span>
+        <input
+          ref={monthRef}
+          className={`${segClass} w-14`}
+          inputMode="numeric"
+          placeholder="MM"
+          aria-label="Month"
+          maxLength={2}
+          value={parts.m}
+          disabled={disabled}
+          onChange={(e) => setPart('m', e.target.value, 2, () => yearRef.current)}
+          onFocus={(e) => e.target.select()}
+        />
+        <span aria-hidden="true" className="text-muted">/</span>
+        <input
+          ref={yearRef}
+          className={`${segClass} w-20`}
+          inputMode="numeric"
+          placeholder="YYYY"
+          aria-label="Year"
+          maxLength={4}
+          value={parts.y}
+          disabled={disabled}
+          onChange={(e) => setPart('y', e.target.value, 4)}
+          onFocus={(e) => e.target.select()}
+        />
+        <button
+          type="button"
+          aria-label="Open calendar"
+          aria-expanded={open}
+          className="btn-ghost btn-sm shrink-0"
+          disabled={disabled}
+          onClick={openCalendar}
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="17" rx="2" />
+            <path d="M8 2v4M16 2v4M3 9h18" />
+          </svg>
+        </button>
+      </div>
+
+      {open && !disabled && (
+        <>
+          <button
+            type="button"
+            aria-hidden="true"
+            tabIndex={-1}
+            className="fixed inset-0 z-40 cursor-default bg-transparent"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-lg border border-rule bg-white p-3 shadow-xl">
+            <div className="mb-2 flex items-center justify-between">
+              <button type="button" className="btn-ghost btn-sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>‹</button>
+              <span className="text-sm font-semibold text-ink">{MONTH_NAMES[cursor.m - 1]} {cursor.y}</span>
+              <button type="button" className="btn-ghost btn-sm" aria-label="Next month" onClick={() => shiftMonth(1)}>›</button>
+            </div>
+            <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-semibold text-muted" aria-hidden="true">
+              {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {Array.from({ length: firstWeekday }, (_, i) => <span key={`b${i}`} />)}
+              {Array.from({ length: daysInMonth }, (_, i) => {
+                const day = i + 1;
+                const iso = `${cursor.y}-${pad2(cursor.m)}-${pad2(day)}`;
+                const blocked = Boolean((min && iso < min) || (max && iso > max));
+                return (
+                  <button
+                    key={iso}
+                    type="button"
+                    disabled={blocked}
+                    aria-label={iso}
+                    aria-current={iso === todayIso ? 'date' : undefined}
+                    className={`num h-8 rounded text-sm ${iso === value ? 'bg-ada font-semibold text-white' : 'text-ink hover:bg-ada-tint'} ${iso === todayIso && iso !== value ? 'ring-1 ring-ada' : ''} disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent`}
+                    onClick={() => {
+                      commit({ d: pad2(day), m: pad2(cursor.m), y: String(cursor.y) });
+                      setOpen(false);
+                      dayRef.current?.focus();
+                    }}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-center text-[11px] text-muted">DD / MM / YYYY</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** Month + year picker (YYYY-MM). Replaces the locale-dependent month input. */
+export const MonthField = ({
+  id,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (month: string) => void;
+  disabled?: boolean;
+}) => {
+  const [y = '', m = ''] = (value || '').split('-');
+  const emit = (nextY: string, nextM: string) => {
+    if (nextY.length === 4 && nextM) onChange(`${nextY}-${pad2(Number(nextM))}`);
+  };
+  return (
+    <div className="flex gap-2">
+      <select
+        id={id}
+        className="field"
+        aria-label="Month"
+        value={m}
+        disabled={disabled}
+        onChange={(e) => emit(y, e.target.value)}
+      >
+        <option value="">Month</option>
+        {MONTH_NAMES.map((name, i) => (
+          <option key={name} value={pad2(i + 1)}>{name}</option>
+        ))}
+      </select>
+      <input
+        className="field num w-24 shrink-0"
+        inputMode="numeric"
+        placeholder="YYYY"
+        aria-label="Year"
+        maxLength={4}
+        value={y}
+        disabled={disabled}
+        onChange={(e) => emit(e.target.value.replace(/\D/g, '').slice(0, 4), m)}
+      />
+    </div>
   );
 };
 

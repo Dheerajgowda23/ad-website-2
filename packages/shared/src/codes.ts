@@ -43,8 +43,8 @@ export const parseReferralCode = (
   return { ok: true, lab, year: 2000 + Number(year), body };
 };
 
-/** `ADA/INT/R|O|P/<year>/<0001>` - handoff §5. */
-export const ENTRY_CHANNEL_LETTER = { REFERRED: 'R', OPEN: 'O', POSTAL: 'P' } as const;
+/** `ADA/INT/R|O|P/<year>/<0001>` - handoff §5. A nomination is still a referral. */
+export const ENTRY_CHANNEL_LETTER = { REFERRED: 'R', OPEN: 'O', POSTAL: 'P', NOMINATED: 'R' } as const;
 
 export const formatApplicationNo = (
   channel: keyof typeof ENTRY_CHANNEL_LETTER,

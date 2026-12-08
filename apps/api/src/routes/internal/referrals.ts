@@ -3,15 +3,21 @@ import type { AppDeps } from '../../types.js';
 import { ApiError } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { requireFeatureFlag } from '../../middleware/feature-flag.js';
-import { createReferralSchema, receiptEntrySchema, revokeReferralSchema } from '@ada/shared';
+import { createReferralSchema, nominationSchema, receiptEntrySchema, revokeReferralSchema } from '@ada/shared';
 import {
+  createNominationCode,
   createReferralCode,
   listSponsorReferrals,
   listReceiptRegister,
   revokeReferralCode,
   getReferralAnomalyReport,
 } from '../../services/referral.service.js';
-import { notifyPostalInvite, notifyReferralIssued } from '../../services/notification.service.js';
+import {
+  notifyNominationInvite,
+  notifyNominationRecorded,
+  notifyPostalInvite,
+  notifyReferralIssued,
+} from '../../services/notification.service.js';
 
 export const referralsRouter = (deps: AppDeps): Router => {
   const router = Router();
@@ -83,6 +89,47 @@ export const referralsRouter = (deps: AppDeps): Router => {
         },
       );
       await notifyPostalInvite({ prisma: deps.prisma }, parsed.studentEmail, result.code, parsed.level, result.receiptNo ?? '');
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Admin & HR nomination: an employee with no portal login refers a student
+  // through HR. The code belongs to the employee's sponsor row, not to HR.
+  router.post('/nominations', requirePermission(deps, 'receipt:register'), async (req, res, next) => {
+    try {
+      if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
+      const parsed = nominationSchema.parse(req.body);
+      const result = await createNominationCode(
+        { prisma: deps.prisma, env: deps.env },
+        {
+          userId: String(res.locals.userId ?? ''),
+          level: parsed.level,
+          studentName: parsed.studentName,
+          studentEmail: parsed.studentEmail,
+          ip: req.ip ?? null,
+          nomination: {
+            receivedOn: parsed.receivedOn,
+            employeeName: parsed.employeeName,
+            employeeEmail: parsed.employeeEmail,
+            employeeRef: parsed.employeeRef,
+            labId: parsed.labId,
+            remarks: parsed.remarks,
+            waiveQuota: parsed.waiveQuota,
+            waiverReason: parsed.waiverReason,
+          },
+        },
+      );
+      await notifyNominationInvite({ prisma: deps.prisma }, parsed.studentEmail, result.code, parsed.level, result.receiptNo);
+      await notifyNominationRecorded(
+        { prisma: deps.prisma },
+        parsed.employeeEmail,
+        result.code,
+        parsed.studentName,
+        parsed.level,
+        result.receiptNo,
+      );
       res.json(result);
     } catch (err) {
       next(err);

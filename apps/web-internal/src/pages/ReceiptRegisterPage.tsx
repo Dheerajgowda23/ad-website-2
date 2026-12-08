@@ -3,25 +3,28 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { Level } from '@ada/shared';
 import { api } from '../api.js';
-import { Badge, Dialog, EmptyRow, ErrorNote, Field, LoadingRow, PageHeader, StatusBadge, formatDate, todayIso, useNotice } from '../ui.js';
+import { Badge, DateField, Dialog, EmptyRow, ErrorNote, Field, LoadingRow, PageHeader, StatusBadge, formatDate, todayIso, useNotice } from '../ui.js';
 import { CODE_STATE } from './ReferralsPage.js';
 
 /**
  * Admin & HR receipt register (Annexure IV, item 1): college recommendation
- * letters received by post for students with no ADA employee referrer.
+ * letters received by post, and employee nominations for staff of other DRDO
+ * labs who have no portal login (they ask HR to issue the code).
  */
 
 interface ReceiptRow {
   id: string;
   receiptNo: string;
+  kind: 'POSTAL_LETTER' | 'NOMINATION';
   receivedOn: string;
-  collegeName: string;
-  letterRefNo: string;
+  collegeName: string | null;
+  letterRefNo: string | null;
   letterDate: string | null;
   studentName: string;
   studentEmail: string;
   level: Level;
   remarks: string | null;
+  sponsor: { id: string; fullName: string; officialEmail: string; employeeRef: string | null; lab: { code: string; name: string } } | null;
   codeId: string;
   codeState: string;
   expiresAt: string;
@@ -39,15 +42,42 @@ const emptyForm = () => ({
   remarks: '',
 });
 
+const emptyNomination = () => ({
+  receivedOn: todayIso(),
+  employeeName: '',
+  employeeEmail: '',
+  employeeRef: '',
+  labId: '',
+  studentName: '',
+  studentEmail: '',
+  level: 'UG' as Level,
+  remarks: '',
+  waiveQuota: false,
+  waiverReason: '',
+});
+
 export const ReceiptRegisterPage = () => {
   const queryClient = useQueryClient();
   const notice = useNotice();
+  const [mode, setMode] = useState<'POSTAL_LETTER' | 'NOMINATION'>('POSTAL_LETTER');
   const [form, setForm] = useState(emptyForm);
+  const [nomination, setNomination] = useState(emptyNomination);
   const [open, setOpen] = useState(false);
   const [issued, setIssued] = useState<{ code: string; receiptNo: string; expiresAt: string } | null>(null);
   const [revoking, setRevoking] = useState<ReceiptRow | null>(null);
 
   const receipts = useQuery<{ receipts: ReceiptRow[] }>({ queryKey: ['receipts'], queryFn: () => api('/api/staff/referrals/receipts') });
+  const labs = useQuery<{ labs: { id: string; code: string; name: string; type: string }[] }>({
+    queryKey: ['labs'],
+    queryFn: () => api('/api/staff/casework/meta/labs'),
+  });
+
+  const onIssued = (data: { code: string; receiptNo: string; expiresAt: string }) => {
+    setIssued(data);
+    setForm(emptyForm());
+    setNomination(emptyNomination());
+    queryClient.invalidateQueries({ queryKey: ['receipts'] });
+  };
 
   const create = useMutation({
     mutationFn: () =>
@@ -55,10 +85,24 @@ export const ReceiptRegisterPage = () => {
         method: 'POST',
         body: JSON.stringify({ ...form, letterDate: form.letterDate || null, remarks: form.remarks.trim() || null }),
       }),
+    onSuccess: onIssued,
+    onError: (error: Error) => notice('error', error.message),
+  });
+
+  const nominate = useMutation({
+    mutationFn: () =>
+      api<{ code: string; receiptNo: string; expiresAt: string }>('/api/staff/referrals/nominations', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...nomination,
+          employeeRef: nomination.employeeRef.trim() || null,
+          remarks: nomination.remarks.trim() || null,
+          waiverReason: nomination.waiveQuota ? nomination.waiverReason.trim() : null,
+        }),
+      }),
     onSuccess: (data) => {
-      setIssued(data);
-      setForm(emptyForm());
-      queryClient.invalidateQueries({ queryKey: ['receipts'] });
+      onIssued(data);
+      notice('success', 'Nomination recorded. The employee holds the referral; no login is needed.');
     },
     onError: (error: Error) => notice('error', error.message),
   });
@@ -75,20 +119,36 @@ export const ReceiptRegisterPage = () => {
   });
 
   const set = (key: keyof ReturnType<typeof emptyForm>) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setNom = (key: keyof ReturnType<typeof emptyNomination>) => (e: { target: { value: string } }) =>
+    setNomination((n) => ({ ...n, [key]: e.target.value }));
+
   const close = () => {
     setOpen(false);
     setIssued(null);
+    setMode('POSTAL_LETTER');
   };
+
+  const start = (next: 'POSTAL_LETTER' | 'NOMINATION') => {
+    setMode(next);
+    setOpen(true);
+  };
+
+  const pending = mode === 'NOMINATION' ? nominate.isPending : create.isPending;
 
   return (
     <>
       <PageHeader
         title="Receipt register"
-        description="Record each college recommendation letter received by post for a student with no ADA employee referrer. The student is emailed a single-use code (valid 45 days) to complete the online form; their application number starts ADA/INT/P/."
+        description="Two ways to issue a code without the student finding a sponsor themselves: a college letter received by post, or an employee nomination recorded for a DRDO employee who has no portal login. The student is emailed a code (valid 45 days); their application number starts ADA/INT/P/ for a letter and ADA/INT/R/ for a nomination."
         actions={
-          <button type="button" className="btn" onClick={() => setOpen(true)}>
-            Record a received letter
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary" onClick={() => start('POSTAL_LETTER')}>
+              Record a received letter
+            </button>
+            <button type="button" className="btn" onClick={() => start('NOMINATION')}>
+              Record an employee nomination
+            </button>
+          </div>
         }
       />
       <ErrorNote error={receipts.error} />
@@ -97,7 +157,7 @@ export const ReceiptRegisterPage = () => {
           <thead>
             <tr>
               <th>Receipt</th>
-              <th>College and letter</th>
+              <th>Referrer or letter</th>
               <th>Student</th>
               <th>Code</th>
               <th>Application</th>
@@ -106,19 +166,33 @@ export const ReceiptRegisterPage = () => {
           </thead>
           <tbody>
             {receipts.isLoading && <LoadingRow colSpan={6} />}
-            {receipts.data?.receipts.length === 0 && <EmptyRow colSpan={6}>No letters recorded yet.</EmptyRow>}
+            {receipts.data?.receipts.length === 0 && <EmptyRow colSpan={6}>Nothing recorded yet.</EmptyRow>}
             {receipts.data?.receipts.map((r) => (
               <tr key={r.id}>
                 <td>
                   <span className="mono font-semibold">{r.receiptNo}</span>
-                  <span className="block text-xs text-muted">Received {formatDate(r.receivedOn.slice(0, 10))}</span>
+                  <span className="block text-xs text-muted">
+                    {r.kind === 'NOMINATION' ? 'Nomination' : 'Letter'} · {formatDate(r.receivedOn.slice(0, 10))}
+                  </span>
                 </td>
                 <td>
-                  {r.collegeName}
-                  <span className="block text-xs text-muted">
-                    Ref. {r.letterRefNo}
-                    {r.letterDate && `, dated ${formatDate(r.letterDate.slice(0, 10))}`}
-                  </span>
+                  {r.kind === 'NOMINATION' && r.sponsor ? (
+                    <>
+                      {r.sponsor.fullName}
+                      <span className="block text-xs text-muted">
+                        {r.sponsor.lab.code} · {r.sponsor.officialEmail}
+                        {r.sponsor.employeeRef && ` · ${r.sponsor.employeeRef}`}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {r.collegeName}
+                      <span className="block text-xs text-muted">
+                        Ref. {r.letterRefNo}
+                        {r.letterDate && `, dated ${formatDate(r.letterDate.slice(0, 10))}`}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td>
                   {r.studentName} <span className="text-xs text-muted">({r.level})</span>
@@ -155,7 +229,7 @@ export const ReceiptRegisterPage = () => {
 
       {open && (
         <Dialog
-          title={issued ? `Recorded as ${issued.receiptNo}` : 'Record a received letter'}
+          title={issued ? `Recorded as ${issued.receiptNo}` : mode === 'NOMINATION' ? 'Record an employee nomination' : 'Record a received letter'}
           onClose={close}
           wide
           footer={
@@ -168,8 +242,8 @@ export const ReceiptRegisterPage = () => {
                 <button type="button" className="btn-secondary" onClick={close}>
                   Cancel
                 </button>
-                <button type="submit" form="receipt-form" className="btn" disabled={create.isPending}>
-                  {create.isPending ? 'Recording…' : 'Record and issue code'}
+                <button type="submit" form={mode === 'NOMINATION' ? 'nomination-form' : 'receipt-form'} className="btn" disabled={pending}>
+                  {pending ? 'Recording…' : 'Record and issue code'}
                 </button>
               </>
             )
@@ -177,14 +251,81 @@ export const ReceiptRegisterPage = () => {
         >
           {issued ? (
             <div className="space-y-3 text-sm">
-              <p>The code has been queued to the student's email. Keep a note of it on the letter's file; it is shown only now.</p>
+              <p>
+                The code has been queued to the student's email
+                {mode === 'NOMINATION' ? ', and a copy goes to the employee.' : '.'} It is shown only now, so keep a note on the file.
+              </p>
               <p className="mono rounded-md border border-ada/30 bg-ada-tint px-4 py-3 text-center text-xl font-semibold tracking-wider select-all">{issued.code}</p>
               <p className="text-muted">Valid until {formatDate(issued.expiresAt)}.</p>
             </div>
+          ) : mode === 'NOMINATION' ? (
+            <form id="nomination-form" className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); nominate.mutate(); }}>
+              <Field label="Recorded on" htmlFor="nm-received">
+                <DateField id="nm-received" max={todayIso()} value={nomination.receivedOn} onChange={(v) => setNomination((n) => ({ ...n, receivedOn: v }))} />
+              </Field>
+              <Field label="Level" htmlFor="nm-level">
+                <select id="nm-level" className="field" value={nomination.level} onChange={setNom('level')}>
+                  <option value="UG">Undergraduate (B.E./B.Tech)</option>
+                  <option value="PG">Postgraduate (M.E./M.Tech)</option>
+                </select>
+              </Field>
+
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted sm:col-span-2">The employee who is referring</p>
+              <Field label="Employee's full name" htmlFor="nm-emp-name">
+                <input id="nm-emp-name" className="field" required minLength={2} maxLength={100} value={nomination.employeeName} onChange={setNom('employeeName')} />
+              </Field>
+              <Field label="Official email" htmlFor="nm-emp-email" hint="The code is copied here as well.">
+                <input id="nm-emp-email" type="email" className="field" required value={nomination.employeeEmail} onChange={setNom('employeeEmail')} />
+              </Field>
+              <Field label="Employee number" htmlFor="nm-emp-ref" hint="Match it against the DRDO directory before you submit.">
+                <input id="nm-emp-ref" className="field" maxLength={60} value={nomination.employeeRef} onChange={setNom('employeeRef')} />
+              </Field>
+              <Field label="Lab" htmlFor="nm-lab">
+                <select id="nm-lab" className="field" required value={nomination.labId} onChange={setNom('labId')}>
+                  <option value="">Choose a lab</option>
+                  {(labs.data?.labs ?? []).map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.code} — {l.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-muted sm:col-span-2">The student</p>
+              <Field label="Student's full name" htmlFor="nm-student">
+                <input id="nm-student" className="field" required minLength={2} maxLength={100} value={nomination.studentName} onChange={setNom('studentName')} />
+              </Field>
+              <Field label="Student's email" htmlFor="nm-student-email" hint="The code is sent here.">
+                <input id="nm-student-email" type="email" className="field" required value={nomination.studentEmail} onChange={setNom('studentEmail')} />
+              </Field>
+              <Field label="Remarks" htmlFor="nm-remarks" className="sm:col-span-2">
+                <textarea id="nm-remarks" className="field" rows={2} maxLength={500} value={nomination.remarks} onChange={setNom('remarks')} />
+              </Field>
+
+              <div className="sm:col-span-2 rounded-md border border-line p-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={nomination.waiveQuota}
+                    onChange={(e) => setNomination((n) => ({ ...n, waiveQuota: e.target.checked }))}
+                  />
+                  <span>
+                    Waive this employee's annual quota (3 codes)
+                    <span className="block text-xs text-muted">Only for an exceptional case the Director has approved. Recorded in the audit log.</span>
+                  </span>
+                </label>
+                {nomination.waiveQuota && (
+                  <Field label="Reason for the waiver" htmlFor="nm-waiver" className="mt-3">
+                    <input id="nm-waiver" className="field" required minLength={5} maxLength={300} value={nomination.waiverReason} onChange={setNom('waiverReason')} />
+                  </Field>
+                )}
+              </div>
+            </form>
           ) : (
             <form id="receipt-form" className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
               <Field label="Received on" htmlFor="rr-received">
-                <input id="rr-received" type="date" className="field" required max={todayIso()} value={form.receivedOn} onChange={set('receivedOn')} />
+                <DateField id="rr-received" max={todayIso()} value={form.receivedOn} onChange={(v) => setForm((f) => ({ ...f, receivedOn: v }))} />
               </Field>
               <Field label="Level" htmlFor="rr-level">
                 <select id="rr-level" className="field" value={form.level} onChange={set('level')}>
@@ -199,7 +340,7 @@ export const ReceiptRegisterPage = () => {
                 <input id="rr-ref" className="field" required maxLength={100} value={form.letterRefNo} onChange={set('letterRefNo')} />
               </Field>
               <Field label="Letter date" htmlFor="rr-ldate">
-                <input id="rr-ldate" type="date" className="field" max={todayIso()} value={form.letterDate} onChange={set('letterDate')} />
+                <DateField id="rr-ldate" max={todayIso()} value={form.letterDate} onChange={(v) => setForm((f) => ({ ...f, letterDate: v }))} />
               </Field>
               <Field label="Student's full name" htmlFor="rr-name">
                 <input id="rr-name" className="field" required minLength={2} maxLength={100} value={form.studentName} onChange={set('studentName')} />
@@ -231,7 +372,8 @@ export const ReceiptRegisterPage = () => {
           }
         >
           <p className="text-sm">
-            {revoking.studentName} will no longer be able to apply with the code issued for receipt <span className="mono">{revoking.receiptNo}</span>. This cannot be undone.
+            {revoking.studentName} will no longer be able to apply with the code issued for receipt{' '}
+            <span className="mono">{revoking.receiptNo}</span>. This cannot be undone.
           </p>
         </Dialog>
       )}

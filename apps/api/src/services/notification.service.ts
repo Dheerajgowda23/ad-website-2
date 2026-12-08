@@ -108,6 +108,35 @@ export async function notifyPostalInvite(
   });
 }
 
+/** Nomination: the employee referred the student through HR, so the student gets the code. */
+export async function notifyNominationInvite(
+  deps: { prisma: PrismaClient },
+  studentEmail: string,
+  code: string,
+  level: string,
+  receiptNo: string,
+) {
+  return queueNotification(deps, {
+    to: studentEmail,
+    template: `NOMINATION_INVITE: ADA has recorded a referral for you (receipt ${receiptNo}). Use code ${code} on the ADA internship portal to complete your ${level} application.`,
+  });
+}
+
+/** Nomination: tell the employee what was issued in their name, so it is not a surprise. */
+export async function notifyNominationRecorded(
+  deps: { prisma: PrismaClient },
+  employeeEmail: string,
+  code: string,
+  studentName: string,
+  level: string,
+  receiptNo: string,
+) {
+  return queueNotification(deps, {
+    to: employeeEmail,
+    template: `NOMINATION_RECORDED: Admin & HR recorded your referral for ${studentName} (${level}), receipt ${receiptNo}, code ${code}. No portal login is needed; contact Admin & HR for changes.`,
+  });
+}
+
 export async function notifyApplicationSubmitted(
   deps: { prisma: PrismaClient },
   applicationId: string,

@@ -6,10 +6,12 @@ import { api } from '../api.js';
 import { useCaseAction, useSession } from '../session.js';
 import {
   Badge,
+  DateField,
   Dialog,
   ErrorNote,
   Facts,
   Field,
+  MonthField,
   RouteBar,
   StatusBadge,
   addDaysIso,
@@ -63,7 +65,7 @@ interface Packet {
     collegeAddress: string | null;
     category: string | null;
   };
-  entryChannel: 'REFERRED' | 'OPEN' | 'POSTAL';
+  entryChannel: 'REFERRED' | 'OPEN' | 'POSTAL' | 'NOMINATED';
   committeeBatchId: string | null;
   cancellationReason: string | null;
   lab: { code: string; name: string };
@@ -100,6 +102,7 @@ const RECOMMENDATION: Record<string, string> = {
 
 const ENTRY: Record<Packet['entryChannel'], string> = {
   REFERRED: 'Referred by an ADA employee',
+  NOMINATED: 'Nominated by an employee through Admin & HR',
   POSTAL: 'College letter received by post (receipt register)',
   OPEN: 'Open application',
 };
@@ -757,7 +760,7 @@ const DecideDialog = ({ level, onClose, onSubmit, pending }: { level: Level; onC
               </p>
             )}
             <Field label="Reporting date" htmlFor="reporting" hint="The student must report on this date; a missed date cancels the registration.">
-              <input id="reporting" type="date" className="field" min={todayIso()} value={reportingDate} onChange={(e) => setReportingDate(e.target.value)} required />
+              <DateField id="reporting" min={todayIso()} value={reportingDate} onChange={setReportingDate} />
             </Field>
             {full && !can('capacity:override') && (
               <p className="text-sm text-amber-900">All {level} places are taken. An offer can be made when a place frees up.</p>
@@ -803,7 +806,7 @@ const AttendanceDialog = ({ onClose, onSubmit, pending }: DialogProps<{ month: s
     <Dialog title="Record attendance" onClose={onClose} footer={<Footer onClose={onClose} pending={pending} disabled={invalid} label="Save attendance" />}>
       <form id="action-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSubmit({ month, presentDays: p, totalDays: t }); }}>
         <Field label="Month" htmlFor="month">
-          <input id="month" type="month" className="field" value={month} max={currentMonth()} onChange={(e) => setMonth(e.target.value)} required />
+          <MonthField id="month" value={month} onChange={setMonth} />
         </Field>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Days present" htmlFor="present">

@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { DURATION_WEEKS, STATUS_LABELS, durationProblem, type ApplicationStatus, type Level } from '@ada/shared';
 import { api, ApiError } from './api.js';
-import { Dialog, ErrorNote, Facts, Field, PublicShell, RouteBar, StatusBadge, formatDate } from './ui.js';
+import { DateField, Dialog, ErrorNote, Facts, Field, PublicShell, RouteBar, StatusBadge, formatDate } from './ui.js';
 
 interface StudentApplication {
   id: string;
   applicationNo: string | null;
   status: ApplicationStatus;
   staffNote: string | null;
-  entryChannel: 'REFERRED' | 'POSTAL' | 'OPEN';
+  entryChannel: 'REFERRED' | 'POSTAL' | 'OPEN' | 'NOMINATED';
   level: Level;
   intakeYear: number;
   lab: { code: string; name: string };
@@ -167,6 +167,7 @@ export const ApplicationPage = () => {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'decline' | 'withdraw' | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const query = useQuery<{ application: StudentApplication }>({ queryKey: ['application'], queryFn: () => api('/api/public/application') });
   const app = query.data?.application;
@@ -271,10 +272,18 @@ export const ApplicationPage = () => {
   let panel: ReactNode = null;
   switch (status) {
     case 'IN_PROGRESS':
-      panel = <Panel tone="info" title="Complete your application">Fill in the five steps below and submit. Your work is saved each time you press Save and continue. You receive an application number when you submit.</Panel>;
+      panel = <Panel tone="info" title="Complete your application">Fill in the five steps below and submit. Your work is saved each time you press Save and continue. On submission you get an application number on this page and by email — keep it safe, it is how you track this application.</Panel>;
       break;
     case 'SUBMITTED':
-      panel = <Panel tone="info" title="Application received">Admin &amp; HR will check it against the eligibility rules. You can still correct it until screening starts.</Panel>;
+      panel = (
+        <Panel tone="info" title="Application received">
+          <p>
+            Note your application number at the top of this page — you need it, with your date of birth, to track your
+            application. It has also been emailed to {app.student.email}.
+          </p>
+          <p>Admin &amp; HR will check it against the eligibility rules. You can still correct it until screening starts.</p>
+        </Panel>
+      );
       break;
     case 'RETURNED_FOR_CORRECTION':
       panel = (
@@ -386,13 +395,31 @@ export const ApplicationPage = () => {
         <header className="card card-pad">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm text-muted">
-                {app.applicationNo ? <span className="mono text-ink-soft">{app.applicationNo}</span> : 'Application number issued on submission'}
+              <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                {app.applicationNo ? (
+                  <>
+                    <span className="mono font-semibold text-ink-soft select-all">{app.applicationNo}</span>
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(app.applicationNo ?? '').then(() => {
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 2000);
+                        }).catch(() => undefined);
+                      }}
+                    >
+                      {copied ? 'Copied ✓' : 'Copy'}
+                    </button>
+                  </>
+                ) : (
+                  'Your application number is issued when you submit, and emailed to you.'
+                )}
               </p>
               <h1 className="mt-1 text-2xl font-bold">{app.student.fullName || 'Your application'}</h1>
               <p className="mt-1 text-sm text-muted">
-                {app.level === 'UG' ? 'Undergraduate' : 'Postgraduate'} internship · {app.intakeYear}
-                {app.sponsorName && app.entryChannel === 'REFERRED' && ` · referred by ${app.sponsorName}`}
+                {app.level === 'UG' ? 'Undergraduate' : 'Postgraduate'} internship · {app.lab.name} ({app.lab.code}) · Intake {app.intakeYear}
+                {app.sponsorName && (app.entryChannel === 'REFERRED' || app.entryChannel === 'NOMINATED') && ` · referred by ${app.sponsorName}`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -447,7 +474,7 @@ export const ApplicationPage = () => {
                     <input id="fullName" className="field" value={form.fullName} onChange={(e) => set('fullName', e.target.value)} maxLength={100} autoComplete="name" readOnly={identityLocked} />
                   </Field>
                   <Field label="Date of birth" htmlFor="dob" hint={lockHint}>
-                    <input id="dob" type="date" className="field" max={isoToday()} value={form.dob} onChange={(e) => set('dob', e.target.value)} readOnly={identityLocked} />
+                    <DateField id="dob" value={form.dob} max={isoToday()} disabled={identityLocked} onChange={(v) => set('dob', v)} />
                   </Field>
                   <Field label="Father's name" htmlFor="fatherName" hint={lockHint}>
                     <input id="fatherName" className="field" value={form.fatherName} onChange={(e) => set('fatherName', e.target.value)} maxLength={100} readOnly={identityLocked} />
@@ -548,20 +575,17 @@ export const ApplicationPage = () => {
                       />
                     </Field>
                     <Field label="Start date" htmlFor="startDate" hint="At least a month from today.">
-                      <input
+                      <DateField
                         id="startDate"
-                        type="date"
                         min={addDays(isoToday(), 30)}
-                        className="field"
                         value={form.startDate}
-                        onChange={(e) => {
-                          const start = e.target.value;
+                        onChange={(start) => {
                           setForm((f) => (f ? { ...f, startDate: start, endDate: start && f.durationWeeks ? addDays(start, Number(f.durationWeeks) * 7) : f.endDate } : f));
                         }}
                       />
                     </Field>
                     <Field label="End date" htmlFor="endDate" error={datesInvalid ? 'The end date must be after the start date.' : null} hint="Filled in from the start date and duration.">
-                      <input id="endDate" type="date" min={form.startDate} className={`field ${datesInvalid ? 'field-error' : ''}`} value={form.endDate} onChange={(e) => set('endDate', e.target.value)} />
+                      <DateField id="endDate" min={form.startDate} value={form.endDate} invalid={datesInvalid} onChange={(v) => set('endDate', v)} />
                     </Field>
                   </div>
                   <Field label="Project topic" htmlFor="topic">
@@ -613,6 +637,7 @@ export const ApplicationPage = () => {
                       ['Project', form.topic],
                       ['Period', `${formatDate(form.startDate)} to ${formatDate(form.endDate)} (${form.durationWeeks} weeks)`],
                       ['College letter', hasLetter ? 'Uploaded' : <span className="font-semibold text-red-700">Not uploaded: required</span>],
+                      ['Lab (from your referral code)', `${app.lab.name} (${app.lab.code})`],
                       ...(durationIssue ? ([['Duration', <span className="font-semibold text-red-700">{durationIssue}</span>]] as [string, ReactNode][]) : []),
                     ]}
                   />

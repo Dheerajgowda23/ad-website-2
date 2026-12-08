@@ -45,6 +45,13 @@ enum EntryChannel {
   REFERRED
   OPEN
   POSTAL
+  /// Admin & HR recorded an employee's nomination; the employee has no login.
+  NOMINATED
+}
+
+enum ReceiptKind {
+  POSTAL_LETTER
+  NOMINATION
 }
 
 enum SponsorVerificationStatus {
@@ -212,6 +219,7 @@ model Sponsor {
   user          User?          @relation(fields: [userId], references: [id])
   referralCodes ReferralCode[]
   applications  Application[]
+  receipts      ReceiptEntry[]
 
   @@unique([officialEmail, quotaYear])
   @@map("sponsors")
@@ -252,7 +260,11 @@ model ReferralCode {
   issuedZone          Zone      @default(internal) @map("issued_zone")
   /// REFERRED: issued by an ADA employee. POSTAL: issued by Admin & HR against a
   /// college recommendation letter entered in the receipt register (Annexure IV, 1).
+  /// NOMINATED: issued by Admin & HR on behalf of an employee with no login.
   entryChannel        EntryChannel @default(REFERRED) @map("entry_channel")
+  /// Whether this code consumed one of the sponsor's annual places. Revocation
+  /// refunds it only when true. Postal codes and waived nominations are false.
+  quotaCounted        Boolean      @default(true) @map("quota_counted")
   emailSentAt         DateTime? @map("email_sent_at")
   createdAt           DateTime  @default(now()) @map("created_at")
 
@@ -269,24 +281,30 @@ model ReferralCode {
 /// received for a student with no ADA employee referrer. Each row mints one
 /// POSTAL referral code so the student enters the same online pipeline.
 model ReceiptEntry {
-  id             String    @id @default(cuid())
+  id             String      @id @default(cuid())
   /// ADA/RR/<year>/<0001>
-  receiptNo      String    @unique @map("receipt_no")
-  receivedOn     DateTime  @db.Date @map("received_on")
-  collegeName    String    @map("college_name")
-  letterRefNo    String    @map("letter_ref_no")
-  letterDate     DateTime? @db.Date @map("letter_date")
-  studentName    String    @map("student_name")
-  studentEmail   String    @map("student_email")
+  receiptNo      String      @unique @map("receipt_no")
+  kind           ReceiptKind @default(POSTAL_LETTER)
+  receivedOn     DateTime    @db.Date @map("received_on")
+  /// Present for a posted letter; empty for an employee nomination.
+  collegeName    String?     @map("college_name")
+  letterRefNo    String?     @map("letter_ref_no")
+  letterDate     DateTime?   @db.Date @map("letter_date")
+  studentName    String      @map("student_name")
+  studentEmail   String      @map("student_email")
   level          Level
   remarks        String?
-  referralCodeId String    @unique @map("referral_code_id")
-  recordedBy     String    @map("recorded_by")
-  createdAt      DateTime  @default(now()) @map("created_at")
+  /// The employee a NOMINATION code belongs to. Null for a posted letter.
+  sponsorId      String?     @map("sponsor_id")
+  referralCodeId String      @unique @map("referral_code_id")
+  recordedBy     String      @map("recorded_by")
+  createdAt      DateTime    @default(now()) @map("created_at")
 
   referralCode ReferralCode @relation(fields: [referralCodeId], references: [id])
+  sponsor      Sponsor?     @relation(fields: [sponsorId], references: [id])
 
   @@index([receivedOn])
+  @@index([sponsorId])
   @@map("receipt_register")
 }
 

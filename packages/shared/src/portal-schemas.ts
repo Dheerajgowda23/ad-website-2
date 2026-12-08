@@ -23,6 +23,42 @@ export const receiptEntrySchema = z.object({
   remarks: z.string().trim().max(500).optional().nullable(),
 });
 
+/**
+ * Admin & HR nomination: a DRDO employee without a portal account asks HR to
+ * issue the referral. The code is attributed to that employee, not to HR.
+ */
+export const nominationSchema = z
+  .object({
+    receivedOn: isoDate,
+    employeeName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+    employeeEmail: emailSchema,
+    employeeRef: z.string().trim().max(60).optional().nullable(),
+    labId: z.string().trim().min(1, 'Choose the employee\'s lab'),
+    studentName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+    studentEmail: emailSchema,
+    level: z.enum(['UG', 'PG']),
+    remarks: z.string().trim().max(500).optional().nullable(),
+    /** Exceptional referrals may skip the employee's annual quota, with a reason. */
+    waiveQuota: z.boolean().optional().default(false),
+    waiverReason: z.string().trim().max(300).optional().nullable(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.waiveQuota && (value.waiverReason ?? '').length < 5) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['waiverReason'],
+        message: 'Give a reason of at least 5 characters to waive the quota',
+      });
+    }
+    if (value.employeeEmail.toLowerCase() === value.studentEmail.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['studentEmail'],
+        message: 'The student cannot be the nominating employee',
+      });
+    }
+  });
+
 export const revokeReferralSchema = z.object({
   reason: z.string().trim().min(3, 'Reason must be at least 3 characters').max(300).optional(),
 });
@@ -207,6 +243,7 @@ export const certificateIssueSchema = z.object({
 
 export type CreateReferralInput = z.infer<typeof createReferralSchema>;
 export type ReceiptEntryInput = z.infer<typeof receiptEntrySchema>;
+export type NominationInput = z.infer<typeof nominationSchema>;
 export type StudentDraftInput = z.infer<typeof studentDraftSchema>;
 export type StudentSubmitInput = z.infer<typeof studentSubmitSchema>;
 export type StudentEditInput = z.infer<typeof studentEditSchema>;

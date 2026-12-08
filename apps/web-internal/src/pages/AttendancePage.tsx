@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api.js';
 import { useSession } from '../session.js';
-import { EmptyRow, ErrorNote, Field, LoadingRow, PageHeader, currentMonth, useNotice } from '../ui.js';
+import { EmptyRow, ErrorNote, Field, LoadingRow, MonthField, PageHeader, currentMonth, useNotice } from '../ui.js';
 
 interface Report {
   month: string;
@@ -52,7 +52,7 @@ export const AttendancePage = () => {
           canRead && (
             <>
               <Field label="Month" htmlFor="att-month">
-                <input id="att-month" type="month" className="field" value={month} onChange={(e) => setMonth(e.target.value)} />
+                <MonthField id="att-month" value={month} onChange={setMonth} />
               </Field>
               <a className="btn-secondary self-end" href={`/api/staff/casework/attendance/export.csv?month=${month}`}>
                 Download as CSV

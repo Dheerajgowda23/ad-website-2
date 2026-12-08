@@ -41,6 +41,53 @@ export const LandingPage: React.FC = () => {
     ['09', 'Certificate Issued', 'Download with QR verification'],
   ];
 
+  // ADA's departments, from the organisation chart (names of post-holders
+  // change, so only department names are shown here).
+  const divisionGroups: { group: string; blurb: string; items: [string, string][] }[] = [
+    {
+      group: 'Technology Directorates',
+      blurb: 'The technology directorates that design and develop ADA aircraft systems.',
+      items: [
+        ['Avionics & Weapon Systems', 'Mission avionics, sensors and weapon integration.'],
+        ['Propulsion Systems', 'Engines and propulsion for combat aircraft.'],
+        ['General Systems', 'Aircraft systems such as hydraulics, fuel and environmental control.'],
+        ['Control Laws', 'Flight control laws and their design.'],
+        ['Air Frame', 'Airframe structures design and development.'],
+        ['Advanced Technology Development', 'Future technologies for next-generation aircraft.'],
+        ['Information & Computing Technology', 'Software, simulation and computing systems.'],
+        ['Aerodynamics & Performance', 'Aerodynamic design, wind-tunnel work and performance analysis.'],
+        ['Independent Verification & Validation', 'Independent testing and validation of systems.'],
+        ['Quality Assurance & System Effectiveness', 'Quality, reliability and system effectiveness.'],
+        ['Product Support & Productionisation', 'Production support for inducted aircraft.'],
+        ['Aircraft Health Management & Instrumentation', 'Health monitoring and instrumentation systems.'],
+        ['Integrated Flight Control System', 'Integrated flight control system development.'],
+        ['Materials Technology', 'Aerospace materials and processes.'],
+        ['Vigilance & Cyber Security', 'Vigilance and cyber security.'],
+      ],
+    },
+    {
+      group: 'Project Directorates',
+      blurb: 'The aircraft programmes led from ADA.',
+      items: [
+        ['LCA Tejas', 'Design and development of the Light Combat Aircraft (Tejas).'],
+        ['LCA Air Force Mk2', 'The Mk2 variant for the Indian Air Force.'],
+        ['Naval Combat Aircraft', 'Carrier-based combat aircraft programme.'],
+        ['Advanced Medium Combat Aircraft', 'Advanced stealth combat aircraft programme (AMCA).'],
+        ['Flight Test', 'Flight testing of ADA-developed aircraft.'],
+      ],
+    },
+    {
+      group: 'Admin, Planning, MM & Finance',
+      blurb: 'Corporate directorates that run the organisation — including internship intake under Admin & HR.',
+      items: [
+        ['Admin & HR', 'Administration and human resources; internship intake sits here.'],
+        ['Planning & Service Interactions & PR', 'Planning, services coordination and public relations.'],
+        ['Material Management', 'Procurement and material management.'],
+        ['Finance & Accounts', 'Finance and accounts.'],
+      ],
+    },
+  ];
+
   return (
     <div className="min-h-screen blueprint-bg text-slate-800 flex flex-col font-sans selection:bg-blue-600 selection:text-white relative">
       {/* Main Navbar */}
@@ -63,13 +110,13 @@ export const LandingPage: React.FC = () => {
                 <img src="/brand/drdo-logo.png" alt="DRDO" className="h-12 w-auto object-contain" />
                 <span className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-3 py-1 text-[10px] font-semibold text-blue-800 uppercase tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                  Intake 2025–2026
+                  Intake Open
                 </span>
               </div>
 
               {/* High-Impact Headline */}
               <div>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.14]">
+                <h1 className="serif-heading text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.14]">
                   ADA Internship &amp; Project Training Portal
                 </h1>
                 <p className="mt-4 text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
@@ -81,11 +128,10 @@ export const LandingPage: React.FC = () => {
 
               {/* Entry actions: Redeem Code & Apply, or Track. No referral entry here. */}
               <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm max-w-xl">
-                <div className="flex items-center justify-between mb-3">
+                <div className="mb-3">
                   <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-blue-700 uppercase">
-                    START OR TRACK AN APPLICATION
+                    Start or track an application
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">REFERRAL ONLY</span>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2.5">
@@ -107,9 +153,8 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 <p className="mt-3 text-xs text-slate-500 leading-relaxed border-t border-slate-100 pt-3">
-                  The referral code is entered on the next screen, never on this page. Already
-                  applied? Use <span className="font-semibold text-slate-700">Track Application</span>{' '}
-                  with your application number and date of birth.
+                  New here? Redeem your code to apply. Already applied? Track with your application
+                  number and date of birth.
                 </p>
               </div>
 
@@ -120,7 +165,7 @@ export const LandingPage: React.FC = () => {
                     About <span className="text-blue-600 font-bold">Project &amp; Intake</span>
                   </span>
                   <div className="flex-1 border-t-2 border-dashed border-slate-300"></div>
-                  <span className="text-xs font-mono text-slate-400 uppercase">M0–M6 Pipeline</span>
+                  
                 </div>
 
                 {/* Key Spec Stats */}
@@ -137,12 +182,12 @@ export const LandingPage: React.FC = () => {
 
                   <div className="rounded-lg bg-white p-3.5 border border-slate-200/80 shadow-2xs">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Screens :
+                      Tracking :
                     </div>
                     <div className="mt-0.5 text-base font-bold text-slate-900 font-mono">
-                      25+ Screens
+                      9 Stages
                     </div>
-                    <div className="text-[11px] text-slate-600 font-medium">Air-gapped Intranet</div>
+                    <div className="text-[11px] text-slate-600 font-medium">Application number + DOB</div>
                   </div>
 
                   <div className="rounded-lg bg-white p-3.5 border border-slate-200/80 shadow-2xs">
@@ -272,10 +317,10 @@ export const LandingPage: React.FC = () => {
                 <div className="absolute bottom-6 left-0 rounded-lg bg-white px-3.5 py-2 text-slate-800 border border-slate-200 shadow-lg text-left">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span className="text-[9px] font-mono font-bold uppercase text-slate-500">ADA R&amp;D WING</span>
+                    <span className="text-[9px] font-mono font-bold uppercase text-slate-500">ADA Headquarters</span>
                   </div>
-                  <div className="text-xs font-bold text-slate-900">National Flight Test Centre</div>
-                  <div className="text-[10px] text-blue-700 font-medium">Bengaluru 12.97° N, 77.59° E</div>
+                  <div className="text-xs font-bold text-slate-900">Aeronautical Development Agency</div>
+                  <div className="text-[10px] text-blue-700 font-medium">Bengaluru · Ministry of Defence, DRDO</div>
                 </div>
               </div>
             </div>
@@ -290,7 +335,7 @@ export const LandingPage: React.FC = () => {
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
               How It Works
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-2xl sm:text-3xl serif-heading font-bold tracking-tight text-slate-900">
               Apply, then track your application
             </h2>
           </div>
@@ -303,7 +348,7 @@ export const LandingPage: React.FC = () => {
                 <li>Click <span className="font-semibold text-slate-800">Redeem Code &amp; Apply</span>.</li>
                 <li>Enter the referral code and verify the email OTP.</li>
                 <li>Fill every step of the form, then press <span className="font-semibold text-slate-800">Submit</span>.</li>
-                <li>Note the application number shown after submission.</li>
+                <li>Note the application number shown after submission. It is also emailed to you.</li>
               </ol>
             </div>
 
@@ -311,100 +356,47 @@ export const LandingPage: React.FC = () => {
               <h3 className="font-bold text-slate-900 mb-3">How to track</h3>
               <ol className="space-y-2 text-sm text-slate-600 list-decimal list-inside">
                 <li>Click <span className="font-semibold text-slate-800">Track Application</span> in the header.</li>
-                <li>Enter your application number exactly, e.g. ADA/INT/R/2026/0001.</li>
+                <li>Keep the application number from your confirmation. It looks like ADA/INT/R/&lt;year&gt;/0001 (&lt;year&gt; is your intake year).</li>
                 <li>Enter the same date of birth you used in the form.</li>
-                <li>Press <span className="font-semibold text-slate-800">Search Dossier Status</span> to see the current stage.</li>
+                <li>Press <span className="font-semibold text-slate-800">Check status</span> to see the current stage.</li>
               </ol>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Core Research Wings */}
+      {/* Divisions and departments at ADA (from the organisation chart) */}
       <section className="py-20 bg-white border-b border-slate-200/80">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
-                DRDO Lab Ecosystem
+                Organisation of ADA
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Core Research Divisions at ADA
+              <h2 className="serif-heading text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Core Divisions at ADA
               </h2>
             </div>
             <p className="text-sm text-slate-500 max-w-md">
-              Selected candidates work directly under senior scientists and project directors
-              on national aeronautical defence projects.
+              ADA's technology directorates, project directorates and corporate departments.
+              Selected students are allotted to a department by Admin &amp; HR.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-6 hover:border-blue-300 hover:bg-white hover:shadow-md transition">
-              <span className="text-xs font-mono font-bold text-blue-700 mb-2 block tracking-wider">
-                MODULE 01
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Aerodynamics &amp; Stealth
-              </h3>
-              <p className="text-xs leading-relaxed text-slate-600 mb-6">
-                Computational Fluid Dynamics (CFD), transonic wind tunnel investigations,
-                stealth radar cross-section (RCS) reduction, and store-separation dynamics for AMCA.
-              </p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] font-mono">
-                  <span className="text-slate-500 uppercase">Complexity</span>
-                  <span className="text-blue-700 font-bold">LEVEL_CRITICAL</span>
-                </div>
-                <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full w-full bg-blue-600"></div>
-                </div>
+          {divisionGroups.map((group) => (
+            <div key={group.group} className="mb-10 last:mb-0">
+              <h3 className="text-base font-bold text-slate-900">{group.group}</h3>
+              <p className="mt-1 mb-4 text-sm text-slate-500">{group.blurb}</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {group.items.map(([name, detail]) => (
+                  <div key={name} className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 hover:border-blue-300 hover:bg-white hover:shadow-md transition">
+                    <h4 className="text-sm font-bold text-slate-900">{name}</h4>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{detail}</p>
+                  </div>
+                ))}
               </div>
             </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-6 hover:border-blue-300 hover:bg-white hover:shadow-md transition border-t-2 border-t-blue-600">
-              <span className="text-xs font-mono font-bold text-blue-700 mb-2 block tracking-wider">
-                MODULE 02
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Flight Control &amp; Avionics
-              </h3>
-              <p className="text-xs leading-relaxed text-slate-600 mb-6">
-                Design and validation of Quadruplex Digital Fly-by-Wire Flight Control Systems (DFCS),
-                AESA Radar integration, electronic warfare suites, and real-time mission computers.
-              </p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] font-mono">
-                  <span className="text-slate-500 uppercase">Complexity</span>
-                  <span className="text-blue-700 font-bold">LEVEL_HIGH</span>
-                </div>
-                <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full w-4/5 bg-blue-600"></div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-6 hover:border-blue-300 hover:bg-white hover:shadow-md transition">
-              <span className="text-xs font-mono font-bold text-blue-700 mb-2 block tracking-wider">
-                MODULE 03
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Structures &amp; Advanced Composites
-              </h3>
-              <p className="text-xs leading-relaxed text-slate-600 mb-6">
-                Pioneering carbon-composite airframe design, structural health monitoring, aeroelastic
-                flutter analysis, and naval arrester-hook landing stress simulations.
-              </p>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] font-mono">
-                  <span className="text-slate-500 uppercase">Complexity</span>
-                  <span className="text-blue-700 font-bold">LEVEL_MID</span>
-                </div>
-                <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full w-3/5 bg-blue-600"></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
@@ -415,12 +407,12 @@ export const LandingPage: React.FC = () => {
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
               Application Tracker
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-2xl sm:text-3xl serif-heading font-bold tracking-tight text-slate-900">
               Your 9-Stage Journey
             </h2>
             <p className="mt-2 text-sm text-slate-600">
               Every application moves through these stages. Track Application shows the stage your
-              dossier has reached.
+              application has reached.
             </p>
           </div>
 
@@ -456,7 +448,7 @@ export const LandingPage: React.FC = () => {
                   Track Application Status
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Sign in with your registered email to reopen the submitted dossier, or query the
+                  Sign in with your registered email to reopen your application, or query the
                   screening stage with your application number and date of birth.
                 </p>
                 <ol className="mt-3 space-y-1.5 text-xs text-slate-600 list-decimal list-inside">
@@ -512,7 +504,7 @@ export const LandingPage: React.FC = () => {
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 block mb-1">
               Clearance &amp; Procedures
             </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+            <h2 className="text-2xl sm:text-3xl serif-heading font-bold text-slate-900">
               Frequently Asked Questions
             </h2>
           </div>
@@ -547,12 +539,11 @@ export const LandingPage: React.FC = () => {
       <section className="py-20 bg-white text-center">
         <div className="max-w-4xl mx-auto px-6">
           <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-blue-50/60 to-slate-50/60 p-10 sm:p-14 shadow-sm">
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 mb-4">
+            <h2 className="text-2xl sm:text-4xl serif-heading font-extrabold text-slate-900 mb-4">
               Ready to contribute to India&apos;s <span className="text-blue-600">Aerospace Future?</span>
             </h2>
             <p className="text-slate-600 text-sm max-w-xl mx-auto mb-8 leading-relaxed">
-              Applications for the 2025–2026 academic cohort are actively processed.
-              Have your referral code and college recommendation letter ready.
+              Intake is open. Have your referral code and college recommendation letter ready.
             </p>
             <Link
               to="/login"
@@ -561,7 +552,7 @@ export const LandingPage: React.FC = () => {
               Redeem Code &amp; Apply
             </Link>
             <div className="mt-8 flex justify-center gap-6 text-[11px] font-mono text-slate-400">
-              <span>REF: ADA_RD_2025</span>
+              <span>REFERRAL ONLY ENTRY</span>
               <span>·</span>
               <span>CAPACITY: 75 SEATS</span>
               <span>·</span>
