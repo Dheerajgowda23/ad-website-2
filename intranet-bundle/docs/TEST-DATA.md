@@ -8,6 +8,8 @@ Version 1.1.0. Last verified against image `ada-portal-api:1.1.0`.
 
 The offline intranet install and a development install (`git clone`, `docker compose up -d --build`)
 both serve the two zones on `:4000`/`:4001` and run the same seed, so this page applies to both.
+On `npm run dev` the two React apps are on `:5173` (students) and `:5174` (staff), with the same
+seed and data.
 
 ---
 
@@ -46,8 +48,9 @@ The form opens with that student's personal details, college, roll number and ca
 filled in. The course and project values to type (discipline, branch, CGPA, dates, topic, synopsis)
 are in `TESTING.md` section 5.1.
 
-Each code works once. After a successful login it becomes USED, which is why the sponsor screen
-shows a mix of states.
+A code is bound to the first email that claims it. The same code and email sign in again at any
+time (finish the form, answer a correction, accept an offer, fetch the certificate); any other
+email gets `401 INVALID_CODE`. After the first claim the sponsor screen shows the code as used.
 
 ---
 
