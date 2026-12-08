@@ -4,9 +4,9 @@
 
 **Audience.** Anyone picking this up cold — the Director's office, Admin & HR, a new developer, or an AI coding agent. Part I needs no technical knowledge. Parts IV–VI are for engineers.
 
-**Status.** Product code `0.1.0`; offline release `intranet-v1.0.0`; last commit covered `8be424b`.
+**Status.** Product code `0.1.0`; offline release `intranet-v1.1.0`; last commit covered `90b30aa`.
 **Repository:** <https://github.com/Dheerajgowda23/ad-website-2> (public, branch `main`).
-**Release:** <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.0.0>.
+**Release:** <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0>.
 
 **Sources this document is built from**
 
@@ -725,7 +725,8 @@ User (staff) ── Sponsor ── ReferralCode ── Application ── Studen
 |---|---|---|
 | `users` | Staff accounts: email, role, authenticator secret, active flag | One of 7 staff roles; no student accounts |
 | `students` | Candidate identity: name, DOB, father, gender, nationality, Aadhaar last4 + HMAC, contacts, college, roll, photo | Unique on `(aadhaar_ref_hash, intake_year)` and `(email, intake_year)` |
-| `referral_codes` | HMAC of the code, prefix, sponsor, lab, level, intake year, expiry, binding, usage, revocation | Plaintext never stored; 45-day validity |
+| `referral_codes` | HMAC of the code, prefix, sponsor, lab, level, intake year, entry channel, expiry, binding, usage, revocation | Plaintext never stored; 45-day validity for a new claim; quota 3 per sponsor per calendar year |
+| `receipt_register` | Receipt number, date received, college, letter reference/date, student, level, remarks, linked postal code | One row per posted letter; mints a `POSTAL` code, no sponsor quota used |
 | `applications` | The pipeline record: number, channel, sponsor, lab, student, level, academic/project data, status, revision, dates, verification/decision fields | Application number unique; status owned by services |
 | `application_revisions` | Immutable snapshot + changed fields + SHA-256 + IP | Unique on `(application_id, revision_no)` |
 | `documents` | Kind, version, supersedes link, file, SHA-256, verified by/at, soft delete | Unique on `(application_id, kind, version)` |
@@ -794,8 +795,8 @@ ada2/
 │   │   │   ├── services/        all business rules and transitions
 │   │   │   ├── lib/             crypto, totp, session, mailer, http, pdf, storage, logger
 │   │   │   ├── seed.ts          deterministic demo data
-│   │   │   └── scripts/         totp, totp:enroll, issue-code
-│   │   └── tests/               44 Vitest tests
+│   │   │   └── scripts/         totp, totp:enroll, issue-code, create-admin
+│   │   └── tests/               65 Vitest tests (9 files)
 │   ├── web-public/              student/public SPA
 │   └── web-internal/            staff SPA
 ├── packages/shared/             Zod schemas, roles, permissions, status machine, code formats
@@ -1001,8 +1002,8 @@ Seed quirks:
 
 The office PC has no internet. Do **not** run plain `docker compose up` there: it tries to pull `node:22-slim` and `postgres:16-alpine`.
 
-- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.0.0>
-- Asset: `ada-portal-offline-1.0.0.zip`, 323,722,216 bytes, SHA-256 `7a147baa751cf2c16c57be5df9f44ca3bb8be1d33e0f07a74d954f5cf145950e`.
+- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0>
+- Asset: `ada-portal-offline-1.1.0.zip`, 323,935,195 bytes, SHA-256 `d9507e6c63863504ed67c8a064f073bb5572045ae28ed257a8b1b1618baba8ce`.
 - Extract, start Docker Desktop, then:
 
 ```powershell
@@ -1022,7 +1023,7 @@ Scripts: `install`, `start`, `stop`, `status`, `backup`, `restore`, `enroll-totp
 ## 38. Rebuilding the release
 
 ```bash
-./scripts/build-intranet-bundle.sh 1.0.0
+./scripts/build-intranet-bundle.sh 1.1.0
 ```
 
 Needs internet and buildx; rebuilds the `linux/amd64` images, regenerates the docs/checksums, and produces the zip.
@@ -1075,7 +1076,7 @@ Current UI, captured from the running demo stack on 8 Dec 2026. Demo data only.
 | Audit | Every transition, actor/role/IP/before/after/reason |
 | Security | Zone split, CSRF, rate limits (per mailbox and per network), alerting, Aadhaar minimisation |
 | Tests | 65 API tests green on 8 Dec 2026 |
-| Offline bundle | Built, installer verified, both zones healthy, release published (v1.0.0 predates this integration) |
+| Offline bundle | Built, installer verified, both zones healthy, release published (v1.1.0 matches this tree) |
 | Seed | 7 staff, 3 student codes, 20 applications at every stage, 1 certificate |
 
 **Verified on 8 Dec 2026** against a clean database built from the current tree:
@@ -1176,7 +1177,7 @@ Each item is independently shippable. Do them in this order unless the Director 
 - **Document keys are content-hashed and immutable**; uploads create new versions. Never overwrite or hard-delete.
 - **STUDENT sessions are scoped to one application**; every public query must filter by the session's `applicationId`.
 - **The public zone has no staff router at all**; do not "hide" internal links instead of splitting the build.
-- **Dev image tag is `ada-portal-api:dev`; release image is `ada-portal-api:1.0.0`.** The intranet compose defaults to `1.0.0` via `ADA_IMAGE_TAG`.
+- **Dev image tag is `ada-portal-api:dev`; release image is `ada-portal-api:1.1.0`.** The intranet compose defaults to `1.1.0` via `ADA_IMAGE_TAG`.
 - **`.env` is never committed.** The installer generates random secrets per host.
 - **`ALLOW_DEV_OTP` must be false in production.**
 - **`FILE_ENCRYPTION_KEY` must be backed up with the database.**
@@ -1251,4 +1252,4 @@ Exact paths, schemas and permission checks are in `apps/api/src/routes/**` and `
 
 ### One-paragraph summary for a busy reader
 
-ADA's paper internship process runs from a December advertisement through a college recommendation letter, Admin & HR scrutiny, a committee, the Director's approval, reporting with police clearance and a security pass, 100% attendance, guide clearance and a Director-signed certificate. The portal keeps those policy outcomes but replaces the postal front door with an ADA/DRDO employee referral code, then carries the same case through a 20-status pipeline in one database: sponsor code → student email OTP → five-step form with a scanned college letter → HR verification and screening → committee quorum → Director decision and offer → acceptance and security pass → attendance → completion → certificate with public QR verification. It is built through M6, runs offline in Docker, and has 44 API tests. Before it is official, the referral model needs written approval; before it is production-hardened, it needs virus scanning, row-level security, a configuration screen, enforced capacity/attendance/document rules, durable background jobs, CI/E2E tests, and a rehearsed restore.
+ADA's paper internship process runs from a December advertisement through a college recommendation letter, Admin & HR scrutiny, a committee, the Director's approval, reporting with police clearance and a security pass, 100% attendance, guide clearance and a Director-signed certificate. The portal keeps those policy outcomes but replaces the postal front door with an ADA/DRDO employee referral code (and a receipt register for letters that still arrive by post), then carries the same case through a 20-status pipeline in one database: sponsor code → student email OTP → five-step form with a scanned college letter → HR verification and screening → committee quorum → Director decision and offer → acceptance and security pass → attendance → completion → certificate with public QR verification. It is built through M6, runs offline in Docker, and has 65 API tests. Before it is official, the referral model and the postal channel need written approval; before it is production-hardened, it needs virus scanning, row-level security, a configuration screen, reporting-day document gates, durable background jobs, CI/E2E tests, and a rehearsed restore.

@@ -20,8 +20,11 @@ say "Checking the offline prerequisites (Docker installers)"
 ./scripts/fetch-prerequisites.sh
 
 say "Building ${IMAGE} for ${PLATFORM}"
+# --pull resolves the base-image manifest from the registry. Without it, BuildKit
+# can answer "no match for platform in manifest" from a stale local record.
 docker buildx build \
   --platform "$PLATFORM" \
+  --pull \
   -f Dockerfile.api \
   -t "$IMAGE" \
   --load .
@@ -31,6 +34,8 @@ docker pull --platform "$PLATFORM" postgres:16-alpine
 
 say "Saving images"
 mkdir -p "$BUNDLE/images"
+# One API version per bundle; a leftover tarball from an older build would double the zip.
+rm -f "$BUNDLE"/images/ada-portal-api-*.tar.gz
 docker save "$IMAGE" | gzip -9 > "$BUNDLE/images/ada-portal-api-${VERSION}-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
 docker save postgres:16-alpine | gzip -9 > "$BUNDLE/images/postgres-16-alpine-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
 

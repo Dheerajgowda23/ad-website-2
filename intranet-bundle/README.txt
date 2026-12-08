@@ -1,5 +1,5 @@
 ADA INTERNSHIP & PROJECT WORK PORTAL
-Offline intranet bundle - version 1.0.0 (build 2026-11-26)
+Offline intranet bundle - version 1.1.0 (build 2026-12-08)
 =================================================================
 
 READ THIS FIRST
@@ -9,7 +9,7 @@ READ THIS FIRST
   intranet PC has no internet. That is the error you saw.
 
   Everything the portal needs is already inside this folder:
-    images\ada-portal-api-1.0.0-linux-amd64.tar.gz   the portal (API + both UIs)
+    images\ada-portal-api-1.1.0-linux-amd64.tar.gz   the portal (API + both UIs)
     images\postgres-16-alpine-linux-amd64.tar.gz     the database
     docker-compose.intranet.yml                      how to run them
     scripts\install.ps1 / install.sh                 one-command installer
@@ -70,9 +70,9 @@ IF THE SCRIPT IS NOT AN OPTION - RUN IT BY HAND
   In PowerShell, inside this folder:
 
     docker load -i .\images\postgres-16-alpine-linux-amd64.tar.gz
-    docker load -i .\images\ada-portal-api-1.0.0-linux-amd64.tar.gz
+    docker load -i .\images\ada-portal-api-1.1.0-linux-amd64.tar.gz
     docker images
-      # you must see postgres:16-alpine and ada-portal-api:1.0.0
+      # you must see postgres:16-alpine and ada-portal-api:1.1.0
 
     docker compose -f docker-compose.intranet.yml up -d
     docker compose -f docker-compose.intranet.yml ps

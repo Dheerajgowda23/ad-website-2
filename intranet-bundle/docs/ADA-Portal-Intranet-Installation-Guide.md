@@ -1,7 +1,7 @@
 # ADA Internship & Project Work Portal
 ## Offline Intranet Installation and Operations Guide
 
-Version 1.0 - pilot installation | 25 November 2026
+Version 1.1 - pilot installation | 8 December 2026
 
 > This guide is written for the person installing the portal on a computer that has no internet access. Everything the portal needs is inside this folder. You will not download, build, or install anything from the internet on that machine.
 
@@ -18,7 +18,7 @@ This bundle is self-contained. It contains two Docker images (the application an
 
 | Component | Version in this bundle | Runs as |
 |---|---|---|
-| ada-portal-api | 1.0.0 (linux/amd64) | Two containers: public and internal |
+| ada-portal-api | 1.1.0 (linux/amd64) | Two containers: public and internal |
 | PostgreSQL | 16-alpine | One container, data in a Docker volume |
 | User interfaces | Built into the API image | Served by the same process as its API |
 
@@ -102,7 +102,7 @@ ada-portal-intranet/
   docker-compose.intranet.yml    the stack definition
   .env.example                   configuration template (installer writes .env)
   images/                        the two Docker images (the portal and its dependencies)
-    ada-portal-api-1.0.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API
+    ada-portal-api-1.1.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API
     postgres-16-alpine-linux-amd64.tar.gz       PostgreSQL 16
   db/grants.sql                  creates the two restricted database roles
   db/init-roles.sh               feeds the generated role passwords to grants.sql

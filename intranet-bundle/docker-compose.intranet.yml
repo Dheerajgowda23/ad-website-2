@@ -40,7 +40,7 @@ services:
       retries: 30
 
   migrate:
-    image: ada-portal-api:${ADA_IMAGE_TAG:-1.0.0}
+    image: ada-portal-api:${ADA_IMAGE_TAG:-1.1.0}
     pull_policy: never
     container_name: ada-migrate
     restart: "no"
@@ -52,7 +52,7 @@ services:
     command: sh -c "npm run db:migrate -w @ada/api"
 
   api-public:
-    image: ada-portal-api:${ADA_IMAGE_TAG:-1.0.0}
+    image: ada-portal-api:${ADA_IMAGE_TAG:-1.1.0}
     pull_policy: never
     container_name: ada-api-public
     restart: unless-stopped
@@ -93,7 +93,7 @@ services:
       retries: 24
 
   api-internal:
-    image: ada-portal-api:${ADA_IMAGE_TAG:-1.0.0}
+    image: ada-portal-api:${ADA_IMAGE_TAG:-1.1.0}
     pull_policy: never
     container_name: ada-api-internal
     restart: unless-stopped
@@ -118,7 +118,7 @@ services:
       retries: 24
 
   tools:
-    image: ada-portal-api:${ADA_IMAGE_TAG:-1.0.0}
+    image: ada-portal-api:${ADA_IMAGE_TAG:-1.1.0}
     pull_policy: never
     container_name: ada-tools
     profiles: ["tools"]

@@ -2,8 +2,8 @@
 
 One page for the office. The detailed versions are linked, not repeated.
 
-- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.0.0>
-- Asset: `ada-portal-offline-1.0.0.zip` (≈324 MB, SHA-256 `7a147baa751cf2c16c57be5df9f44ca3bb8be1d33e0f07a74d954f5cf145950e`)
+- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0>
+- Asset: `ada-portal-offline-1.1.0.zip` (≈324 MB, SHA-256 `d9507e6c63863504ed67c8a064f073bb5572045ae28ed257a8b1b1618baba8ce`)
 - Full guide: `intranet-bundle/docs/ADA-Portal-Intranet-Installation-Guide.pdf`
 - Test data: `intranet-bundle/docs/TEST-DATA.md`
 - Test walkthrough: `intranet-bundle/docs/TESTING.md`
@@ -15,7 +15,7 @@ installer; bring it separately if the PC has no Docker.
 
 ```powershell
 # 1. Download the release zip on a connected machine, carry it over, then:
-Expand-Archive .\ada-portal-offline-1.0.0.zip -DestinationPath C:\ada-portal
+Expand-Archive .\ada-portal-offline-1.1.0.zip -DestinationPath C:\ada-portal
 cd C:\ada-portal
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```

@@ -29,9 +29,9 @@ prisma              schema + first migration (apps/api/prisma)
 The normal `docker compose up` below needs the internet (it pulls Postgres and builds the image).
 For a PC with **no internet**, do not use it. Download the prebuilt bundle from the GitHub Release:
 
-**https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.0.0**
+**https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0**
 
-- Asset: `ada-portal-offline-1.0.0.zip` (about 324 MB, contains both linux/amd64 images).
+- Asset: `ada-portal-offline-1.1.0.zip` (about 324 MB, contains both linux/amd64 images).
 - On any PC with internet: download it, then copy it to the intranet PC by USB.
 - On the intranet PC: extract it, start Docker Desktop, then run
   `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1`
@@ -151,7 +151,7 @@ the compose file, database init scripts, helper scripts (Windows PowerShell and 
 installation guide in PDF/DOCX:
 
 ```bash
-./scripts/build-intranet-bundle.sh 1.0.0   # builds linux/amd64 images into intranet-bundle/
+./scripts/build-intranet-bundle.sh 1.1.0   # builds linux/amd64 images into intranet-bundle/
 ```
 
 On the intranet PC: `scripts/install.ps1` (Windows) or `scripts/install.sh` (Linux). Nothing is

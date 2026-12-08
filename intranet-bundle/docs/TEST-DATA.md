@@ -4,7 +4,7 @@ One page to keep open while you test. Everything below is created by the seed th
 `install.ps1` / `install.sh` runs, so a fresh install contains all of it. Use this file to know
 *what to log in with and what to open*; `TESTING.md` explains how to run, verify, query and reset.
 
-Version 1.0.0. Last verified against image `ada-portal-api:1.0.0`.
+Version 1.1.0. Last verified against image `ada-portal-api:1.1.0`.
 
 The offline intranet install and a development install (`git clone`, `docker compose up -d --build`)
 both serve the two zones on `:4000`/`:4001` and run the same seed, so this page applies to both.
