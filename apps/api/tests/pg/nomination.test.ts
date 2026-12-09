@@ -6,8 +6,6 @@ import { loadEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /**
  * Admin & HR nomination: a DRDO employee who has no portal login asks HR to
@@ -61,7 +59,7 @@ let waivedCodePlain = '';
 let waivedStudentEmail = '';
 let firstReceiptNo = '';
 
-const login = async (email: string, secret: string) => {
+const login = async (email: string) => {
   const agent = request.agent(internalApp);
   const otp = await agent.post('/api/staff/auth/email/request').send({ email }).expect(202);
   await agent
@@ -94,18 +92,16 @@ beforeAll(async () => {
     labId = createdLabId;
   }
 
-  const adminSecret = generateTotpSecret();
-  const sponsorSecret = generateTotpSecret();
   const admin = await owner.user.create({
-    data: { email: `nom-admin-${suffix}@ada.gov.in`, name: 'Nomination Admin', role: 'ADMIN_HR', totpSecret: adminSecret, totpEnrolledAt: new Date() },
+    data: { email: `nom-admin-${suffix}@ada.gov.in`, name: 'Nomination Admin', role: 'ADMIN_HR' },
   });
   const sponsor = await owner.user.create({
-    data: { email: `nom-sponsor-${suffix}@ada.gov.in`, name: 'Nomination Sponsor', role: 'SPONSOR', totpSecret: sponsorSecret, totpEnrolledAt: new Date() },
+    data: { email: `nom-sponsor-${suffix}@ada.gov.in`, name: 'Nomination Sponsor', role: 'SPONSOR' },
   });
   userIds = [admin.id, sponsor.id];
 
-  adminAgent = await login(admin.email, adminSecret);
-  sponsorAgent = await login(sponsor.email, sponsorSecret);
+  adminAgent = await login(admin.email);
+  sponsorAgent = await login(sponsor.email);
 });
 
 afterAll(async () => {

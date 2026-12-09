@@ -8,7 +8,6 @@ import {
   createStaff,
   listSponsors,
   listStaff,
-  resetStaffAuthenticator,
   updateStaff,
   verifySponsor,
 } from '../../services/staff-admin.service.js';
@@ -85,18 +84,6 @@ export const staffUsersRouter = (deps: AppDeps): Router => {
       const body = updateSchema.parse(req.body);
       const user = await updateStaff({ prisma }, String(req.params.id), body as any, actor, req.ip ?? null);
       res.json({ user });
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  router.post('/:id/reset-authenticator', requirePermission(deps, 'user:manage'), async (req, res, next) => {
-    try {
-      const prisma = requireDb();
-      const actor = res.locals.staff;
-      if (!actor) throw new ApiError(401, 'AUTH_REQUIRED', 'Sign in to continue');
-      const result = await resetStaffAuthenticator({ prisma }, String(req.params.id), actor, req.ip ?? null);
-      res.json(result);
     } catch (err) {
       next(err);
     }

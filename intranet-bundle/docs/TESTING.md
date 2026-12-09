@@ -124,24 +124,22 @@ code, and changes nothing else.
 
 All seven are created by `npm run db:seed`, which `install.ps1` / `install.sh` runs by default.
 **`TEST-DATA.md`** lists every login and every seeded case on one page. Sign
-in at **http://localhost:4001** with email -> the 6-digit mailbox code shown on screen
+in at **http://localhost:4001** with the account email -> the 6-digit mailbox code shown on screen
 (the demo sets `ALLOW_DEV_OTP=true`, so no mail server and no phone app are needed). Staff sign-in
 has no authenticator step.
 
-| Role | Email | Employee code | Authenticator |
-| --- | --- | --- | --- |
-| ADMIN_HR | `admin.hr@ada.gov.in` | ADA-1001 | — |
-| DIRECTOR | `director@ada.gov.in` | ADA-1002 | — |
-| COMMITTEE | `committee@ada.gov.in` | ADA-2001 | — |
-| SECURITY | `security@ada.gov.in` | ADA-3001 | — |
-| GUIDE | `guide@ada.gov.in` | ADA-2002 | — |
-| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | ADA-2003 | — |
-| SPONSOR | `sponsor.lrde@ada.gov.in` | LRDE-4410 | — |
+| Role | Email | Employee code |
+| --- | --- | --- |
+| ADMIN_HR | `admin.hr@ada.gov.in` | ADA-1001 |
+| DIRECTOR | `director@ada.gov.in` | ADA-1002 |
+| COMMITTEE | `committee@ada.gov.in` | ADA-2001 |
+| SECURITY | `security@ada.gov.in` | ADA-3001 |
+| GUIDE | `guide@ada.gov.in` | ADA-2002 |
+| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | ADA-2003 |
+| SPONSOR | `sponsor.lrde@ada.gov.in` | LRDE-4410 |
 
-These accounts exist for a pilot. Before any real use, delete them or change every secret:
-`./scripts/enroll-totp.sh admin.hr@ada.gov.in` re-enrols one account with a fresh random secret, and
-`docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools npm run totp -w @ada/api -- --email <email>`
-prints the current code for an account.
+These accounts exist for a pilot. Before any real use, delete them or create your own accounts in
+**Staff accounts**. Sign-in is the mailbox code only; there is no authenticator to enrol or reset.
 
 ---
 
@@ -244,7 +242,7 @@ Sign in at `http://localhost:4001` unless stated otherwise.
 | COMMITTEE | application -> scoring | score form only on assigned applications |
 | SECURITY | dashboard | document/verification queue; no user admin, no config |
 | GUIDE | trainee list | attendance and clearance actions |
-| DIRECTORATE_HEAD | directorate screen | topic approval and capacity |
+| DIRECTORATE_HEAD | their directorate's applications | read-only list and seat position |
 | SPONSOR | referrals screen | own codes, quota 3/year, can issue or revoke |
 
 Cross-zone checks worth doing once:
@@ -325,8 +323,7 @@ docker compose -f docker-compose.intranet.yml up -d
 docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools npm run db:seed -w @ada/api | tee seed-output.txt
 ```
 
-The three referral codes are fixed, so they come back exactly as listed in section 5. The TOTP secrets
-stay the same too, because they come from the email address.
+The three referral codes are fixed, so they come back exactly as listed in section 5.
 
 ---
 
@@ -349,8 +346,8 @@ stay the same too, because they come from the email address.
 
 Everything in section 3 is development data. The demo intentionally:
 
-- shows OTP and authenticator codes on screen (`ALLOW_DEV_OTP=true`) - never leave this on for real use;
-- seeds known accounts with derived secrets - replace them before go-live;
+- shows OTP codes on screen (`ALLOW_DEV_OTP=true`) - never leave this on for real use;
+- seeds known accounts - replace them before go-live;
 - stores only Aadhaar's last four digits, never the full number;
 - has no SMS, no LDAP/AD sign-in, no document virus scanning, no WAF/alerting (milestone M7).
 

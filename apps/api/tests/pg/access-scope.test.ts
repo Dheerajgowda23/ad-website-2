@@ -6,8 +6,6 @@ import { loadEnv } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /**
  * Staff see and act only on their own cases (handoff gap register #31/#32).
@@ -35,9 +33,8 @@ const agents: Record<string, ReturnType<typeof request.agent>> = {};
 const appNo = (k: string) => `ADA/INT/R/1999/${sfx.slice(0, 4)}${k}`;
 
 const makeUser = async (key: string, role: Role, directorateId: string | null = null) => {
-  const secret = generateTotpSecret();
   const user = await owner.user.create({
-    data: { email: `${key.toLowerCase()}-${sfx}@ada.gov.in`, name: key, role, directorateId, totpSecret: secret, totpEnrolledAt: new Date() },
+    data: { email: `${key.toLowerCase()}-${sfx}@ada.gov.in`, name: key, role, directorateId },
   });
   ids.users.push(user.id);
   const agent = request.agent(app);

@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File scripts\local\start.ps1
 - Students: <http://localhost:4000>
 - Staff: <http://localhost:4001>
 
-Demo staff logins (development only — the email code and authenticator code are shown on screen, click **use it**):
+Demo staff logins (development only — the email code is shown on screen, click **use it**):
 
 | Role | Email |
 |---|---|
@@ -132,7 +132,7 @@ The office PC has no internet, so you prepare everything on a PC that does.
    ```powershell
    . scripts\local\common.ps1; npm.cmd run create-admin -w @ada/api -- firstname.lastname@ada.gov.in "Full Name" EMP123
    ```
-   That person signs in at the staff portal; the portal shows a QR code to set up their authenticator app on first sign-in.
+   That person signs in at the staff portal with a code sent to their mailbox.
    All other staff are then created in **Staff & Access** (choose lab "ADA" for ADA employees).
 
 > **Known limit of a clean install (rehearsed 4 Dec 2026):** sign-in, staff creation, referral codes, the receipt
@@ -152,7 +152,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 |---|---|
 | `PORTAL_ENV` | `production` |
 | `ALLOW_DEV_OTP` | `false` (never show codes on screen) |
-| `SESSION_SECRET`, `OTP_PEPPER`, `REFERRAL_HMAC_PEPPER`, `TOTP_PEPPER` | new random values |
+| `SESSION_SECRET`, `OTP_PEPPER`, `REFERRAL_HMAC_PEPPER` | new random values |
 | `FILE_ENCRYPTION_KEY` | new random value — **back it up**; without it uploaded documents cannot be read |
 | `POSTGRES_PASSWORD`, `PORTAL_PUBLIC_DB_PASSWORD`, `PORTAL_INTERNAL_DB_PASSWORD` | new random values, and put the same values into the three `..._DATABASE_URL` lines |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` (+ user/password if needed) | ADA's mail relay — **required**: without it nobody can receive sign-in codes |
@@ -169,7 +169,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
   ```
 - The public zone (4000) is for students. Whether and how it is exposed outside ADA (DMZ, reverse proxy with HTTPS) is a decision for ADA IT/security. Never expose port 4001 or 5433 to the internet.
 - If an HTTPS reverse proxy is used, run it **on the same machine** as the portal. The portal trusts forwarded addresses only from the local machine; a proxy elsewhere makes every user appear to come from the proxy's address, which merges everyone into one sign-in rate limit and hides real addresses in the audit trail. (A developer can change `trust proxy` in `apps/api/src/app.ts` to the proxy's address if it must be separate.)
-- Sign-in limits: 5 email codes per mailbox per 10 minutes, generous per-network limits, and 5 authenticator tries per sign-in attempt. They are kept in memory and reset when the portal restarts.
+- Sign-in limits: 5 email codes per mailbox per 10 minutes, generous per-network limits, and 5 tries per email code. They are kept in memory and reset when the portal restarts.
 
 ### 5. Start automatically when the PC boots
 

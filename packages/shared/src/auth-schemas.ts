@@ -25,11 +25,6 @@ export const otpVerifySchema = z.object({
   code: otpCodeSchema,
 });
 
-export const totpVerifySchema = z.object({
-  pendingId: z.string().min(10).max(4096),
-  code: otpCodeSchema,
-});
-
 // --- public (student) ------------------------------------------------------
 
 /**
@@ -51,6 +46,5 @@ export const studentOtpRequestSchema = z.object({
 
 export type StaffEmailRequest = z.infer<typeof staffEmailRequestSchema>;
 export type OtpVerifyRequest = z.infer<typeof otpVerifySchema>;
-export type TotpVerifyRequest = z.infer<typeof totpVerifySchema>;
 export type RedeemRequest = z.infer<typeof redeemSchema>;
 export type StudentOtpRequest = z.infer<typeof studentOtpRequestSchema>;

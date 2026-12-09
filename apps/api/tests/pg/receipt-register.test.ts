@@ -6,8 +6,6 @@ import { loadEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /**
  * Admin & HR receipt register: a college letter received by post for a student
@@ -54,7 +52,7 @@ let sponsorAgent: ReturnType<typeof request.agent>;
 let issuedCode = '';
 let receiptNo = '';
 
-const login = async (email: string, secret: string) => {
+const login = async (email: string) => {
   const agent = request.agent(internalApp);
   const otp = await agent.post('/api/staff/auth/email/request').send({ email }).expect(202);
   await agent
@@ -70,18 +68,16 @@ beforeAll(async () => {
     createdAdaLabId = (await owner.lab.create({ data: { code: 'ADA', name: 'Aeronautical Development Agency', type: 'ADA' } })).id;
   }
 
-  const adminSecret = generateTotpSecret();
-  const sponsorSecret = generateTotpSecret();
   const admin = await owner.user.create({
-    data: { email: `rr-admin-${suffix}@ada.gov.in`, name: 'RR Admin', role: 'ADMIN_HR', totpSecret: adminSecret, totpEnrolledAt: new Date() },
+    data: { email: `rr-admin-${suffix}@ada.gov.in`, name: 'RR Admin', role: 'ADMIN_HR' },
   });
   const sponsor = await owner.user.create({
-    data: { email: `rr-sponsor-${suffix}@ada.gov.in`, name: 'RR Sponsor', role: 'SPONSOR', totpSecret: sponsorSecret, totpEnrolledAt: new Date() },
+    data: { email: `rr-sponsor-${suffix}@ada.gov.in`, name: 'RR Sponsor', role: 'SPONSOR' },
   });
   userIds = [admin.id, sponsor.id];
 
-  adminAgent = await login(admin.email, adminSecret);
-  sponsorAgent = await login(sponsor.email, sponsorSecret);
+  adminAgent = await login(admin.email);
+  sponsorAgent = await login(sponsor.email);
 });
 
 afterAll(async () => {

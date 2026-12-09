@@ -42,9 +42,8 @@ Open `http://localhost:4000` (students) and `http://localhost:4001` (staff).
 
 ## 3. Sign in
 
-Staff: `admin.hr@ada.gov.in`, then the mailbox code shown on screen, then the authenticator code
-shown on screen (development mode). The other six roles and their TOTP secrets are in
-`seed-output.txt` and `TEST-DATA.md`.
+Staff: `admin.hr@ada.gov.in`, then the mailbox code shown on screen (development mode). The other
+six roles are in `seed-output.txt` and `TEST-DATA.md`.
 
 Student: `LRDE-26-DEMU-G476` + `imran.sheikh@example.edu.in`, codes shown on screen.
 
@@ -86,7 +85,7 @@ first if anything real is in there (`.\scripts\backup.ps1`).
 | `02-status-check-form.jpeg` | Status check form |
 | `03-status-check-result.jpeg` | Status result |
 | `04-staff-login-email-otp.jpeg` | Staff login, email OTP step |
-| `05-staff-login-totp.jpeg` | Staff login, authenticator step |
+| `05-staff-login.jpeg` | Staff login, mailbox-code step |
 | `06-staff-applications-inbox.jpeg` | Admin & HR inbox |
 | `07-application-packet.jpeg` | Application packet |
 

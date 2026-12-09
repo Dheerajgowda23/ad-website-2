@@ -88,7 +88,6 @@ interface StaffUser {
   employeeCode: string | null;
   directorateName: string | null;
   isActive: boolean;
-  authenticatorEnrolled: boolean;
   lastLoginAt: string | null;
 }
 
@@ -100,7 +99,7 @@ export const StaffPage = () => {
   const notice = useNotice();
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState(EMPTY_STAFF);
-  const [confirm, setConfirm] = useState<{ person: StaffUser; kind: 'toggle' | 'reset' } | null>(null);
+  const [confirm, setConfirm] = useState<StaffUser | null>(null);
 
   const staff = useQuery<{ users: StaffUser[] }>({ queryKey: ['staffUsers'], queryFn: () => api('/api/staff/users') });
   const labs = useQuery<{ labs: { id: string; code: string; name: string; type: string }[] }>({ queryKey: ['labs'], queryFn: () => api('/api/staff/casework/meta/labs') });
@@ -126,7 +125,7 @@ export const StaffPage = () => {
         }),
       }),
     onSuccess: () => {
-      notice('success', `Account created for ${form.email}. They set up their authenticator app at first sign-in.`);
+      notice('success', `Account created for ${form.email}. They sign in with a code sent to that mailbox.`);
       setForm(EMPTY_STAFF);
       setCreating(false);
       refresh();
@@ -144,23 +143,13 @@ export const StaffPage = () => {
     onError: (error: Error) => notice('error', error.message),
   });
 
-  const reset = useMutation({
-    mutationFn: (p: StaffUser) => api<{ message: string }>(`/api/staff/users/${p.id}/reset-authenticator`, { method: 'POST' }),
-    onSuccess: (data) => {
-      notice('success', data.message);
-      setConfirm(null);
-      refresh();
-    },
-    onError: (error: Error) => notice('error', error.message),
-  });
-
   const adaLab = labs.data?.labs.find((l) => l.code === 'ADA');
 
   return (
     <>
       <PageHeader
         title="Staff accounts"
-        description="Who can sign in to the staff portal and what role they hold. Only @ada.gov.in addresses are accepted."
+        description="Who can sign in to the staff portal and what role they hold. ADA staff use an @ada.gov.in address; a sponsor from another DRDO lab uses their own official address."
         actions={
           <button type="button" className="btn" onClick={() => { setForm({ ...EMPTY_STAFF, labId: adaLab?.id ?? '' }); setCreating(true); }}>
             Add staff member
@@ -174,14 +163,13 @@ export const StaffPage = () => {
             <tr>
               <th>Name</th>
               <th>Role</th>
-              <th>Authenticator</th>
               <th>Last sign-in</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {staff.isLoading && <LoadingRow colSpan={5} />}
-            {staff.data?.users.length === 0 && <EmptyRow colSpan={5}>No staff accounts.</EmptyRow>}
+            {staff.isLoading && <LoadingRow colSpan={4} />}
+            {staff.data?.users.length === 0 && <EmptyRow colSpan={4}>No staff accounts.</EmptyRow>}
             {staff.data?.users.map((p) => (
               <tr key={p.id} className={p.isActive ? '' : 'text-muted'}>
                 <td>
@@ -196,16 +184,10 @@ export const StaffPage = () => {
                   {ROLE_LABELS[p.role] ?? p.role}
                   {p.directorateName && <span className="block text-xs text-muted">{p.directorateName}</span>}
                 </td>
-                <td>{p.authenticatorEnrolled ? <Badge tone="success">Set up</Badge> : <Badge tone="waiting">At first sign-in</Badge>}</td>
                 <td className="num text-xs">{formatDateTime(p.lastLoginAt)}</td>
                 <td className="text-right whitespace-nowrap">
-                  {p.authenticatorEnrolled && p.id !== user.id && (
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirm({ person: p, kind: 'reset' })}>
-                      Reset authenticator
-                    </button>
-                  )}
                   {p.id !== user.id && (
-                    <button type="button" className={p.isActive ? 'btn-danger btn-sm ml-2' : 'btn-secondary btn-sm ml-2'} onClick={() => setConfirm({ person: p, kind: 'toggle' })}>
+                    <button type="button" className={p.isActive ? 'btn-danger btn-sm' : 'btn-secondary btn-sm'} onClick={() => setConfirm(p)}>
                       {p.isActive ? 'Deactivate' : 'Reactivate'}
                     </button>
                   )}
@@ -236,7 +218,17 @@ export const StaffPage = () => {
               <input id="st-name" className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required minLength={2} maxLength={120} />
             </Field>
             <Field label="Official email" htmlFor="st-email">
-              <input id="st-email" type="email" className="field" placeholder="name@ada.gov.in" pattern=".+@ada\.gov\.in" title="Must be an @ada.gov.in address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+              <input
+                id="st-email"
+                type="email"
+                className="field"
+                placeholder={form.role === 'SPONSOR' ? 'name@lab.drdo.in' : 'name@ada.gov.in'}
+                pattern={form.role === 'SPONSOR' ? undefined : '.+@ada\\.gov\\.in'}
+                title={form.role === 'SPONSOR' ? 'Use the sponsor’s official work address' : 'Must be an @ada.gov.in address'}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                required
+              />
             </Field>
             <Field label="Employee code" htmlFor="st-code">
               <input id="st-code" className="field" value={form.employeeCode} onChange={(e) => setForm({ ...form, employeeCode: e.target.value })} maxLength={40} />
@@ -280,7 +272,7 @@ export const StaffPage = () => {
 
       {confirm && (
         <Dialog
-          title={confirm.kind === 'reset' ? 'Reset authenticator' : confirm.person.isActive ? 'Deactivate account' : 'Reactivate account'}
+          title={confirm.isActive ? 'Deactivate account' : 'Reactivate account'}
           onClose={() => setConfirm(null)}
           footer={
             <>
@@ -289,21 +281,19 @@ export const StaffPage = () => {
               </button>
               <button
                 type="button"
-                className={confirm.kind === 'toggle' && confirm.person.isActive ? 'btn-danger' : 'btn'}
-                disabled={toggle.isPending || reset.isPending}
-                onClick={() => (confirm.kind === 'reset' ? reset.mutate(confirm.person) : toggle.mutate(confirm.person))}
+                className={confirm.isActive ? 'btn-danger' : 'btn'}
+                disabled={toggle.isPending}
+                onClick={() => toggle.mutate(confirm)}
               >
-                {confirm.kind === 'reset' ? 'Reset authenticator' : confirm.person.isActive ? 'Deactivate' : 'Reactivate'}
+                {confirm.isActive ? 'Deactivate' : 'Reactivate'}
               </button>
             </>
           }
         >
           <p className="text-sm">
-            {confirm.kind === 'reset'
-              ? `${confirm.person.name} will set up their authenticator app again at their next sign-in. Use this when a phone is lost or replaced.`
-              : confirm.person.isActive
-                ? `${confirm.person.name} will be signed out and unable to sign in until reactivated. Their past actions stay in the audit trail.`
-                : `${confirm.person.name} will be able to sign in again with their existing role.`}
+            {confirm.isActive
+              ? `${confirm.name} will be signed out and unable to sign in until reactivated. Their past actions stay in the audit trail.`
+              : `${confirm.name} will be able to sign in again with their existing role.`}
           </p>
         </Dialog>
       )}

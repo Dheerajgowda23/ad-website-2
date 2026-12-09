@@ -87,8 +87,8 @@ export const LoginPage = () => {
 
       <h2 className="text-2xl font-semibold text-ink">Sign in</h2>
       <p className="mt-1.5 text-sm text-muted">
-        {step === 1 && 'Use your ADA email address. We send a one-time code to it.'}
-        {step === 2 && 'Enter the six-digit code from your ADA mailbox.'}
+        {step === 1 && 'Use the email on your staff account. We send a one-time code to it.'}
+        {step === 2 && 'Enter the six-digit code from that mailbox.'}
       </p>
 
       {step === 1 && (
@@ -101,7 +101,7 @@ export const LoginPage = () => {
         >
           <div>
             <label className="label" htmlFor="email">
-              ADA email
+              Email
             </label>
             <input
               id="email"
@@ -118,8 +118,9 @@ export const LoginPage = () => {
             {requestOtp.isPending ? 'Sending code…' : 'Send code'}
           </button>
           <p className="text-xs leading-relaxed text-muted">
-            Only @ada.gov.in addresses are accepted. Students do not sign in here — they redeem a
-            referral code on the public portal.
+            ADA staff use their @ada.gov.in address. Sponsors from another DRDO lab use the official
+            address on their account. Students do not sign in here — they redeem a referral code on
+            the public portal.
           </p>
         </form>
       )}

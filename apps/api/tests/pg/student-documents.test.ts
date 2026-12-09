@@ -6,8 +6,6 @@ import { loadEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /**
  * Student form rules from the ADA offline format: passport photo is a JPG,
@@ -101,9 +99,8 @@ beforeAll(async () => {
   if (!(await owner.lab.findFirst({ where: { code: 'ADA' } }))) {
     createdAdaLabId = (await owner.lab.create({ data: { code: 'ADA', name: 'Aeronautical Development Agency', type: 'ADA' } })).id;
   }
-  const sponsorSecret = generateTotpSecret();
   const sponsor = await owner.user.create({
-    data: { email: `docs-sponsor-${suffix}@ada.gov.in`, name: 'Docs Sponsor', role: 'SPONSOR', totpSecret: sponsorSecret, totpEnrolledAt: new Date() },
+    data: { email: `docs-sponsor-${suffix}@ada.gov.in`, name: 'Docs Sponsor', role: 'SPONSOR' },
   });
   userIds = [sponsor.id];
 

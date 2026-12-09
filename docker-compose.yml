@@ -50,7 +50,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       OTP_PEPPER: ${OTP_PEPPER}
       REFERRAL_HMAC_PEPPER: ${REFERRAL_HMAC_PEPPER}
-      TOTP_PEPPER: ${TOTP_PEPPER}
     depends_on:
       db:
         condition: service_healthy
@@ -69,7 +68,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       OTP_PEPPER: ${OTP_PEPPER}
       REFERRAL_HMAC_PEPPER: ${REFERRAL_HMAC_PEPPER}
-      TOTP_PEPPER: ${TOTP_PEPPER}
       PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-http://localhost:5173}
       INTERNAL_APP_ORIGIN: ${INTERNAL_APP_ORIGIN:-http://localhost:5174}
       FILE_STORAGE_DIR: /app/data/files
@@ -100,7 +98,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       OTP_PEPPER: ${OTP_PEPPER}
       REFERRAL_HMAC_PEPPER: ${REFERRAL_HMAC_PEPPER}
-      TOTP_PEPPER: ${TOTP_PEPPER}
       PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-http://localhost:5173}
       INTERNAL_APP_ORIGIN: ${INTERNAL_APP_ORIGIN:-http://localhost:5174}
       FILE_STORAGE_DIR: /app/data/files

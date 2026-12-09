@@ -2,14 +2,11 @@
  * Seed - one account per role, demo applications at every pipeline stage, and
  * enough referral stock to sign in as a student.
  *
- * Deterministic, re-runnable (upserts). TOTP secrets are derived from the email
- * so the printed table stays true across re-seeds; this is a development
- * convenience and is never how a real secret would be generated.
+ * Deterministic, re-runnable (upserts).
  */
-import { createHash } from 'node:crypto';
 import { PrismaClient, type ApplicationStatus } from '@prisma/client';
 import { loadEnv } from './config/env.js';
-import { base32Encode, hmacHex, sha256Hex } from './lib/crypto.js';
+import { hmacHex, sha256Hex } from './lib/crypto.js';
 import {
   checksumForBody,
   formatApplicationNo,
@@ -30,9 +27,6 @@ const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
 const INTAKE_YEAR = 2026;
 const QUOTA_YEAR = 2026;
-
-const totpSecretFor = (email: string): string =>
-  base32Encode(createHash('sha256').update(`ada-portal-seed:${email}`).digest().subarray(0, 20));
 
 interface SeedAccount {
   role: Role;
@@ -466,9 +460,8 @@ const main = async (): Promise<void> => {
     },
   });
 
-  const users: Record<string, { id: string; role: Role; email: string; secret: string }> = {};
+  const users: Record<string, { id: string; role: Role; email: string }> = {};
   for (const account of ACCOUNTS) {
-    const secret = totpSecretFor(account.email);
     const user = await prisma.user.upsert({
       where: { email: account.email },
       update: {
@@ -476,8 +469,6 @@ const main = async (): Promise<void> => {
         name: account.name,
         employeeCode: account.employeeCode,
         isActive: true,
-        totpSecret: secret,
-        totpEnrolledAt: new Date(),
         directorateId: account.directorate ? (directorateIds.get(account.directorate) ?? null) : null,
       },
       create: {
@@ -486,12 +477,10 @@ const main = async (): Promise<void> => {
         email: account.email,
         employeeCode: account.employeeCode,
         isActive: true,
-        totpSecret: secret,
-        totpEnrolledAt: new Date(),
         directorateId: account.directorate ? (directorateIds.get(account.directorate) ?? null) : null,
       },
     });
-    users[account.role] = { id: user.id, role: account.role, email: user.email, secret };
+    users[account.role] = { id: user.id, role: account.role, email: user.email };
   }
 
   const sponsorUser = users.SPONSOR!;
@@ -842,17 +831,16 @@ const main = async (): Promise<void> => {
       role: account.role,
       label: ROLE_LABELS[account.role],
       email: account.email,
-      totpSecret: users[account.role]!.secret,
       permissions: permissions.length,
     };
   });
 
   const width = Math.max(...rows.map((row) => row.email.length));
   console.log('\nADA portal - seeded staff accounts (development only)\n');
-  console.log(`${'ROLE'.padEnd(17)}${'EMAIL'.padEnd(width + 3)}PERMS  TOTP SECRET`);
-  console.log('-'.repeat(17 + width + 3 + 7 + 32));
+  console.log(`${'ROLE'.padEnd(17)}${'EMAIL'.padEnd(width + 3)}PERMS`);
+  console.log('-'.repeat(17 + width + 3 + 7));
   for (const row of rows) {
-    console.log(`${row.role.padEnd(17)}${row.email.padEnd(width + 3)}${String(row.permissions).padEnd(7)}${row.totpSecret}`);
+    console.log(`${row.role.padEnd(17)}${row.email.padEnd(width + 3)}${String(row.permissions).padEnd(7)}`);
   }
 
   console.log('Student sign-in - referral codes (development only, same on every install):\n');

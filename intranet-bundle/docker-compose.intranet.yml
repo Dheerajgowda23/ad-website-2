@@ -7,7 +7,7 @@
 #   migrate       one-shot: prisma migrate deploy as the owner
 #   api-public    :4000  ZONE=public   + the student/public SPA
 #   api-internal  :4001  ZONE=internal + the staff SPA
-#   tools         one-shot helper for seeding / TOTP enrolment / referral issuing
+#   tools         one-shot helper for seeding / referral issuing / verification
 #
 # Both API services are the SAME image with a different ZONE and DB role.
 
@@ -69,7 +69,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
       OTP_PEPPER: ${OTP_PEPPER:?set OTP_PEPPER in .env}
       REFERRAL_HMAC_PEPPER: ${REFERRAL_HMAC_PEPPER:?set REFERRAL_HMAC_PEPPER in .env}
-      TOTP_PEPPER: ${TOTP_PEPPER:?set TOTP_PEPPER in .env}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -133,7 +132,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       OTP_PEPPER: ${OTP_PEPPER}
       REFERRAL_HMAC_PEPPER: ${REFERRAL_HMAC_PEPPER}
-      TOTP_PEPPER: ${TOTP_PEPPER}
       MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-portal_owner}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ada_portal}?schema=public
       DATABASE_URL: postgresql://${POSTGRES_USER:-portal_owner}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ada_portal}?schema=public
       # scripts/verify.mjs talks to the zones over the compose network, not the

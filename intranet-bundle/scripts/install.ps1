@@ -73,7 +73,6 @@ PORTAL_INTERNAL_DB_PASSWORD=$(New-Secret)
 SESSION_SECRET=$(New-Secret)
 OTP_PEPPER=$(New-Secret)
 REFERRAL_HMAC_PEPPER=$(New-Secret)
-TOTP_PEPPER=$(New-Secret)
 
 SMTP_FROM="ADA Internship Portal <no-reply@ada.gov.in>"
 "@
@@ -115,4 +114,4 @@ Write-Host "  Internal zone (ADA staff)         : http://localhost:4001"
 Write-Host "  From another PC on the intranet   : http://$PortalHost`:4000  (re-run with -PortalHost <name|ip>)"
 Write-Host "`n  Next: read docs\ADA-Portal-Intranet-Installation-Guide.docx"
 Write-Host "  Test data reference: docs\TEST-DATA.md"
-Write-Host "  Enrol a real authenticator: .\scripts\enroll-totp.ps1 admin.hr@ada.gov.in"
+Write-Host "  Staff sign-in: the portal emails a one-time code to the @ada.gov.in address"

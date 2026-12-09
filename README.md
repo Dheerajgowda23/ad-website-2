@@ -119,8 +119,8 @@ Windows (PowerShell):
    ```powershell
    docker compose run --rm -T migrate npm run db:seed -w @ada/api
    ```
-   Keep the output: it lists the seven staff logins with their TOTP secrets, the three student
-   referral codes, and all 20 demo applications with their dates of birth.
+   Keep the output: it lists the seven staff logins, the three student referral codes, and all 20
+   demo applications with their dates of birth.
 7. Open `http://localhost:4000` (students) and `http://localhost:4001` (staff).
 8. Check the install:
    ```powershell
@@ -133,9 +133,8 @@ On macOS/Linux the only difference is step 3: `cp .env.example .env`.
 
 What to type:
 
-- **Staff:** `admin.hr@ada.gov.in`, then the mailbox code shown on screen, then the authenticator
-  code shown on screen (development mode). The other six roles are listed in
-  `intranet-bundle/docs/TEST-DATA.md`.
+- **Staff:** `admin.hr@ada.gov.in`, then the mailbox code shown on screen (development mode). The
+  other six roles are listed in `intranet-bundle/docs/TEST-DATA.md`.
 - **Student:** `LRDE-26-DEMU-G476`, then `imran.sheikh@example.edu.in`, then the code shown on
   screen. The form opens with that student's details filled in.
 - **Status check:** `ADA/INT/R/2026/0001` with date of birth `2003-04-18`.
@@ -180,7 +179,7 @@ docker compose up -d db   # required: the login-flow tests use a real Postgres
 npm test
 ```
 
-`tests/pg/login-flow.test.ts` drives referral redemption, email OTP and TOTP against the real
+`tests/pg/login-flow.test.ts` drives referral redemption and email OTP against the real
 Express app as the real runtime roles (`portal_public`, `portal_internal`), including a real
 `session_public` / `session_staff` row. A missing table grant fails an assertion there instead of
 surfacing as a 500 in the portal — revoke `SELECT ON sponsors FROM portal_public` and four tests go
@@ -236,9 +235,8 @@ body and still gets 403.
 
 ## Seeded accounts
 
-`npm run db:seed` prints the table below, with a deterministic TOTP secret per account (derived
-from the email — a development convenience, never how a real secret is made) and three fixed
-`LRDE-26-…` student sign-in codes, each with a pre-filled student profile behind it:
+`npm run db:seed` prints the table below and three fixed `LRDE-26-…` student sign-in codes, each
+with a pre-filled student profile behind it:
 `LRDE-26-DEMU-G239` (Sneha Kulkarni), `LRDE-26-DEMU-G476` (Imran Sheikh) and `LRDE-26-DEMP-G58D`
 (Divya Menon), all `@example.edu.in`.
 
@@ -255,15 +253,15 @@ from the email — a development convenience, never how a real secret is made) a
 Students have no account: they redeem a referral code with their own email.
 
 `ALLOW_DEV_OTP=true` (development only, refused when `PORTAL_ENV=production`) returns the freshly
-minted OTP and the current TOTP code in the API response so both login screens are demonstrable
-without a mail server or an authenticator app. The screens show them in a dashed "development
-code" box. `npm run totp -w @ada/api -- admin.hr@ada.gov.in` prints a code from the database.
+minted OTP in the API response so both login screens are demonstrable without a mail server. The
+screens show them in a dashed "development code" box.
 
 ## Login flows
 
-**Staff (intranet).** ADA email → six-digit OTP to that mailbox → TOTP from the enrolled
-authenticator. A new session id is minted at the end. No password exists, and the LDAP/AD seam is
-left open rather than built.
+**Staff (intranet).** The official address on the account → six-digit OTP to that mailbox → signed
+in. ADA staff use @ada.gov.in; a sponsor from another DRDO lab uses their own official address. A
+new session id is minted at the end. There is no authenticator step (staff have no mobile access on the intranet).
+No password exists, and the LDAP/AD seam is left open rather than built.
 
 **Student (public).** Referral code → preview of who referred them → email OTP → the code is
 bound to the first verified email in a single transaction and an application is created in

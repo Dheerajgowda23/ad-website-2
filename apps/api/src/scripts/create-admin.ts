@@ -1,7 +1,7 @@
 /**
  * Bootstrap a real install (no demo seed): create the ADA lab row and the first
  * Admin & HR account. That person signs in at the staff portal; on first sign-in
- * the portal enrols their authenticator app. Everyone else is then created from
+ * they sign in with a mailbox code. Everyone else is then created from
  * the Staff & Access tab.
  *
  *   npm run create-admin -w @ada/api -- <email@ada.gov.in> "<Full Name>" [EMPLOYEE_CODE]
@@ -51,7 +51,7 @@ const main = async (): Promise<void> => {
     zone: 'internal',
   });
 
-  console.log(`Created Admin & HR account ${user.email}. Sign in at the staff portal; the authenticator is set up on first sign-in.`);
+  console.log(`Created Admin & HR account ${user.email}. Sign in at the staff portal with the code sent to that mailbox.`);
 };
 
 main()

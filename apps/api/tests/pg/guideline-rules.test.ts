@@ -7,8 +7,6 @@ import { loadEnv } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /** Guideline para 2 rules the server now enforces: duration bands and the seat limit. */
 
@@ -66,8 +64,7 @@ describe('seat limit at the Director decision (PG 25 at any time)', () => {
     for (let i = 0; i < Math.max(0, SEAT_LIMITS.PG - taken); i += 1) await makeApp('IN_TRAINING', i);
     candidateId = await makeApp('DIRECTOR_DECISION', 999);
 
-    const secret = generateTotpSecret();
-    const user = await owner.user.create({ data: { email: `rules-director-${sfx}@ada.gov.in`, name: 'Rules Director', role: 'DIRECTOR', totpSecret: secret, totpEnrolledAt: new Date() } });
+    const user = await owner.user.create({ data: { email: `rules-director-${sfx}@ada.gov.in`, name: 'Rules Director', role: 'DIRECTOR' } });
     made.users.push(user.id);
     director = request.agent(app);
     const otp = await director.post('/api/staff/auth/email/request').send({ email: user.email }).expect(202);

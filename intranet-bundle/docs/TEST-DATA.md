@@ -15,22 +15,20 @@ seed and data.
 
 ## 1. Staff logins (internal zone: http://localhost:4001)
 
-Sign-in is two steps: type the email, then the 6-digit mailbox code shown on screen. Staff have
+Sign-in is two steps: type the email on the account (`@ada.gov.in`, or the lab address for an other-DRDO sponsor), then the 6-digit mailbox code shown on screen. Staff have
 no mobile access on this intranet, so there is no authenticator step (the demo runs with
 `ALLOW_DEV_OTP=true`).
 
-| Role | Email | Authenticator | What to test with this login |
-| --- | --- | --- | --- |
-| ADMIN_HR | `admin.hr@ada.gov.in` | — | The applications list (all 20 cases), users screen (7 accounts), configuration (6 flags, 50 UG / 25 PG seats), audit log |
-| DIRECTOR | `director@ada.gov.in` | — | Approve/reject decisions - open `ADA/INT/R/2026/0010` (DIRECTOR_DECISION) |
-| COMMITTEE | `committee@ada.gov.in` | — | Scoring - open `ADA/INT/R/2026/0003` (COMMITTEE_REVIEW, awaits your score) |
-| SECURITY | `security@ada.gov.in` | — | Reporting-day queue: `0012` ACCEPTED, `0013` DOCUMENT_VERIFIED; pass issuing on `0014` |
-| GUIDE | `guide@ada.gov.in` | — | Trainees and attendance - `0015` IN_TRAINING, `0016` COMPLETED |
-| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | — | Directorate screen, topic approval, capacity |
-| SPONSOR | `sponsor.lrde@ada.gov.in` | — | Own referral codes in every state (section 4), quota 3 per year |
+| Role | Email | What to test with this login |
+| --- | --- | --- |
+| ADMIN_HR | `admin.hr@ada.gov.in` | The applications list (all 20 cases), users screen (7 accounts), configuration (6 flags, 50 UG / 25 PG seats), audit log |
+| DIRECTOR | `director@ada.gov.in` | Approve/reject decisions - open `ADA/INT/R/2026/0010` (DIRECTOR_DECISION) |
+| COMMITTEE | `committee@ada.gov.in` | Scoring - open `ADA/INT/R/2026/0003` (COMMITTEE_REVIEW, awaits your score) |
+| SECURITY | `security@ada.gov.in` | Reporting-day queue: `0012` ACCEPTED, `0013` DOCUMENT_VERIFIED; pass issuing on `0014` |
+| GUIDE | `guide@ada.gov.in` | Trainees and attendance - `0015` IN_TRAINING, `0016` COMPLETED |
+| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | Their directorate's applications and seat position (read-only) |
+| SPONSOR | `sponsor.lrde@ada.gov.in` | Own referral codes in every state (section 4), quota 3 per year |
 
-Secrets are derived from the email address, so they are the same on every install. They can be
-loaded into Google Authenticator / Microsoft Authenticator as a manual entry (time-based, 6 digits).
 
 ---
 

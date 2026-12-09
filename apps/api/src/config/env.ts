@@ -32,7 +32,6 @@ const baseSchema = z.object({
   SESSION_SECRET: z.string().min(24, 'SESSION_SECRET must be at least 24 characters'),
   OTP_PEPPER: z.string().min(16, 'OTP_PEPPER must be at least 16 characters'),
   REFERRAL_HMAC_PEPPER: z.string().min(16, 'REFERRAL_HMAC_PEPPER must be at least 16 characters'),
-  TOTP_PEPPER: z.string().min(16).default('dev-only-totp-pepper-change-me'),
   ALLOW_DEV_OTP: booleanish.default('true'),
   PUBLIC_APP_ORIGIN: z.string().url().default('http://localhost:5173'),
   INTERNAL_APP_ORIGIN: z.string().url().default('http://localhost:5174'),
@@ -88,7 +87,7 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
   return {
     ...env,
     zone: env.ZONE,
-    // Returning live OTP/TOTP codes in an HTTP response is a development aid only.
+    // Returning live OTP codes in an HTTP response is a development aid only.
     ALLOW_DEV_OTP: env.ALLOW_DEV_OTP && env.PORTAL_ENV !== 'production',
     SECURE_COOKIES: env.COOKIE_SECURE ?? env.PORTAL_ENV === 'production',
   };

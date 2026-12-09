@@ -17,7 +17,6 @@ export const testEnv = (zone: Zone): Env =>
     SESSION_SECRET: 'test-session-secret-0000000000000000',
     OTP_PEPPER: 'test-otp-pepper-0000000000',
     REFERRAL_HMAC_PEPPER: 'test-referral-pepper-000000',
-    TOTP_PEPPER: 'test-totp-pepper-0000000000',
     ALLOW_DEV_OTP: 'false',
     PUBLIC_APP_ORIGIN: 'http://localhost:5173',
     INTERNAL_APP_ORIGIN: 'http://localhost:5174',

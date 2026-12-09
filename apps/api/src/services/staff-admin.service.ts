@@ -16,8 +16,6 @@ const staffSelect = {
   employeeCode: true,
   directorateId: true,
   isActive: true,
-  totpSecret: true,
-  totpEnrolledAt: true,
   lastLoginAt: true,
   createdAt: true,
   directorate: { select: { name: true } },
@@ -31,8 +29,6 @@ type StaffRow = {
   employeeCode: string | null;
   directorateId: string | null;
   isActive: boolean;
-  totpSecret: string | null;
-  totpEnrolledAt: Date | null;
   lastLoginAt: Date | null;
   createdAt: Date;
   directorate: { name: string } | null;
@@ -48,9 +44,6 @@ const view = (user: StaffRow) => ({
   directorateId: user.directorateId,
   directorateName: user.directorate?.name ?? null,
   isActive: user.isActive,
-  // The secret itself never leaves the database.
-  authenticatorEnrolled: user.totpSecret !== null,
-  totpEnrolledAt: user.totpEnrolledAt,
   lastLoginAt: user.lastLoginAt,
   createdAt: user.createdAt,
 });
@@ -258,44 +251,6 @@ export const updateStaff = async (
   });
 
   return view(updated as StaffRow);
-};
-
-/**
- * A lost or replaced phone. Clearing the secret sends the person through
- * first-sign-in enrolment again; every sign-in since is in the audit trail.
- */
-export const resetStaffAuthenticator = async (
-  deps: { prisma: PrismaClient },
-  staffUserId: string,
-  actor: { id: string; role: Role },
-  ip: string | null,
-) => {
-  const target = await deps.prisma.user.findFirst({
-    where: { id: staffUserId, role: { not: 'STUDENT' }, deletedAt: null },
-    select: { id: true, email: true, totpSecret: true },
-  });
-  if (!target) throw notFound('STAFF_NOT_FOUND', 'Staff account not found');
-  if (!target.totpSecret) {
-    return { reset: false, message: 'That account has no authenticator yet' };
-  }
-
-  await deps.prisma.user.update({
-    where: { id: target.id },
-    data: { totpSecret: null, totpEnrolledAt: null },
-  });
-
-  await writeAudit(deps.prisma, {
-    actorId: actor.id,
-    actorRole: actor.role,
-    action: 'AUTH_TOTP_RESET',
-    entity: 'user',
-    entityId: target.id,
-    reason: 'authenticator reset by administrator',
-    ip,
-    zone: 'internal',
-  });
-
-  return { reset: true, message: 'The next sign-in will ask for a new authenticator' };
 };
 
 // ---------------------------------------------------------------------------

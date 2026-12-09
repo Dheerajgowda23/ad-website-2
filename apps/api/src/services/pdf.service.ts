@@ -506,7 +506,9 @@ export async function generateCoveringLetterPdf(data: RecommendationTemplateData
   y = drawWrapped(page, body, L, y, W, font, 11, 15, ink);
   y -= 30;
 
+  const place = (data.permanentAddress ?? '').split(',').map((part) => part.trim()).filter(Boolean).pop() ?? '';
   page.drawText('Place', { x: L, y, size: 11, font, color: ink });
+  if (place) page.drawText(place.replace(/\b\d{6}$/, '').trim(), { x: L + font.widthOfTextAtSize('Place', 11) + 6, y, size: 11, font, color: ink });
   y -= 15;
   const today = new Date();
   page.drawText('Date', { x: L, y, size: 11, font, color: ink });

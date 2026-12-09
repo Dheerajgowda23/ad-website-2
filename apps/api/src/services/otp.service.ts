@@ -22,6 +22,8 @@ export const issueChallenge = async (
     purpose: 'STAFF_LOGIN' | 'STUDENT_EMAIL' | 'SPONSOR_EMAIL';
     payload: Record<string, unknown>;
     ip: string | null;
+    /** False for an unknown outside address: accept it, mail nothing. */
+    deliver?: boolean;
   },
 ): Promise<IssuedChallenge> => {
   const code = generateOtp();
@@ -41,11 +43,17 @@ export const issueChallenge = async (
     },
   });
 
-  const delivery = await sendMail(env, {
-    to: input.email,
-    subject: otpSubject(input.purpose),
-    text: otpBody(code, input.purpose),
-  });
+  // An address with no account gets the same 202 and a challenge that cannot
+  // succeed, but no mail: the sign-in page must not become a way to send codes
+  // to arbitrary addresses.
+  const delivery =
+    input.deliver === false
+      ? { delivered: true }
+      : await sendMail(env, {
+          to: input.email,
+          subject: otpSubject(input.purpose),
+          text: otpBody(code, input.purpose),
+        });
 
   // In production the only way a real user can read the code is the mailbox, so a
   // missing relay must fail loudly instead of leaving the sign-in screen hanging.
@@ -78,7 +86,7 @@ const otpBody = (
     '',
     `It is valid for ${OTP_TTL_SECONDS / 60} minutes and can be used once.`,
     purpose === 'STAFF_LOGIN'
-      ? 'You will be asked for your authenticator code next.'
+      ? 'Enter it on the staff sign-in page to continue.'
       : 'Enter it on the application page to continue.',
     '',
     'If you did not request this code, ignore this email. ADA staff will never ask you for it.',

@@ -10,7 +10,7 @@ import { loadEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { hmacHex, generateTotpSecret, generateReferralBody, sha256Hex } from '../../src/lib/crypto.js';
+import { hmacHex, generateReferralBody, sha256Hex } from '../../src/lib/crypto.js';
 
 /**
  * The login flows against a real PostgreSQL, through the real Express app, as
@@ -57,6 +57,7 @@ const suffix = randomUUID().slice(0, 8);
 const studentEmail = `student-${suffix}@example.edu.in`;
 const staffEmail = `staff-${suffix}@ada.gov.in`;
 const newStaffEmail = `newstaff-${suffix}@ada.gov.in`;
+const externalSponsorEmail = `sponsor-${suffix}@lrde.drdo.in`;
 
 const owner = new PrismaClient({ datasources: { db: { url: ownerUrl } } });
 const publicDb = new PrismaClient({ datasources: { db: { url: publicUrl } } });
@@ -89,8 +90,8 @@ interface Fixtures {
   validCodeId: string;
   expiredCode: string;
   staffId: string;
-  staffTotpSecret: string;
   unenrolledStaffId: string;
+  externalSponsorId: string;
   createdApplicationIds: string[];
 }
 
@@ -146,25 +147,32 @@ beforeAll(async () => {
     },
   });
 
-  const staffTotpSecret = generateTotpSecret();
   const staff = await owner.user.create({
     data: {
       role: 'COMMITTEE',
       name: 'Test Committee Member',
       email: staffEmail,
       employeeCode: `T-${suffix}`,
-      totpSecret: staffTotpSecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
-  // An account with no authenticator yet, for the first-sign-in enrolment flow.
+  // An account with no authenticator, to prove sign-in never asks for one.
   const unenrolled = await owner.user.create({
     data: {
       role: 'GUIDE',
       name: 'New Guide',
       email: newStaffEmail,
       employeeCode: `N-${suffix}`,
+    },
+  });
+
+  // A sponsor from another DRDO lab signs in with their own address, not ADA's.
+  const externalSponsor = await owner.user.create({
+    data: {
+      role: 'SPONSOR',
+      name: 'Other Lab Sponsor',
+      email: externalSponsorEmail,
+      employeeCode: `L-${suffix}`,
     },
   });
 
@@ -176,8 +184,8 @@ beforeAll(async () => {
     validCodeId: valid.id,
     expiredCode,
     staffId: staff.id,
-    staffTotpSecret,
     unenrolledStaffId: unenrolled.id,
+    externalSponsorId: externalSponsor.id,
     createdApplicationIds: [],
   };
 });
@@ -195,10 +203,11 @@ afterAll(async () => {
     await owner.referralCode.deleteMany({ where: { sponsorId: fx.sponsorId } });
     await owner.sponsor.deleteMany({ where: { id: fx.sponsorId } });
     await owner.lab.deleteMany({ where: { id: fx.labId } });
-    await owner.user.deleteMany({ where: { id: { in: [fx.staffId, fx.unenrolledStaffId] } } });
+    await owner.user.deleteMany({ where: { id: { in: [fx.staffId, fx.unenrolledStaffId, fx.externalSponsorId] } } });
     await owner.otpChallenge.deleteMany({ where: { subjectHash: sha256Hex(studentEmail) } });
     await owner.otpChallenge.deleteMany({ where: { subjectHash: sha256Hex(staffEmail) } });
     await owner.otpChallenge.deleteMany({ where: { subjectHash: sha256Hex(newStaffEmail) } });
+    await owner.otpChallenge.deleteMany({ where: { subjectHash: sha256Hex(externalSponsorEmail) } });
   }
   rmSync(storageDir, { recursive: true, force: true });
   for (const store of [publicStore, internalStore]) {
@@ -416,6 +425,21 @@ describe('intranet zone: email OTP sign-in against Postgres', () => {
     // No authenticator was enrolled or required along the way.
     const user = await owner.user.findUniqueOrThrow({ where: { id: fx.unenrolledStaffId } });
     expect(user.totpSecret).toBeNull();
+  });
+
+  it('signs in a sponsor from another DRDO lab on their own address', async () => {
+    const agent = request.agent(internalApp);
+
+    const otpResponse = await agent.post('/api/staff/auth/email/request').send({ email: externalSponsorEmail });
+    expect(otpResponse.status).toBe(202);
+
+    const otpVerify = await agent
+      .post('/api/staff/auth/otp/verify')
+      .send({ challengeId: otpResponse.body.challengeId, code: otpResponse.body.devCode });
+
+    expect(otpVerify.status).toBe(200);
+    expect(otpVerify.body.user.role).toBe('SPONSOR');
+    expect(otpVerify.body.permissions).toContain('referral:create');
   });
 
   it('refuses a wrong mailbox code and creates no session', async () => {

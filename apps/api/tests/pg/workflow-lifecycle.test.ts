@@ -6,8 +6,6 @@ import { loadEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
-import { generateTotpSecret } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 import { createReferralCode } from '../../src/services/referral.service.js';
 
 const ownerUrl = process.env.MIGRATION_DATABASE_URL;
@@ -80,7 +78,7 @@ let issuedReferralCode: string;
 let createdApplicationId: string;
 let issuedSerialNo: string;
 
-const loginStaffAgent = async (email: string, secret: string) => {
+const loginStaffAgent = async (email: string) => {
   const agent = request.agent(internalApp);
   const otpRes = await agent
     .post('/api/staff/auth/email/request')
@@ -115,14 +113,11 @@ beforeAll(async () => {
   });
   directorateId = directorate.id;
 
-  const sponsorSecret = generateTotpSecret();
   sponsorUser = await owner.user.create({
     data: {
       email: `sponsor-${suffix}@ada.gov.in`,
       name: 'Test Sponsor',
       role: 'SPONSOR',
-      totpSecret: sponsorSecret,
-      totpEnrolledAt: new Date(),
     },
   });
   await owner.sponsor.create({
@@ -137,68 +132,53 @@ beforeAll(async () => {
     },
   });
 
-  const adminSecret = generateTotpSecret();
   adminHrUser = await owner.user.create({
     data: {
       email: `admin-${suffix}@ada.gov.in`,
       name: 'Test Admin HR',
       role: 'ADMIN_HR',
-      totpSecret: adminSecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
-  const committeeSecret = generateTotpSecret();
   committeeUser = await owner.user.create({
     data: {
       email: `committee-${suffix}@ada.gov.in`,
       name: 'Test Committee',
       role: 'COMMITTEE',
-      totpSecret: committeeSecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
-  const directorSecret = generateTotpSecret();
   directorUser = await owner.user.create({
     data: {
       email: `director-${suffix}@ada.gov.in`,
       name: 'Test Director',
       role: 'DIRECTOR',
-      totpSecret: directorSecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
-  const securitySecret = generateTotpSecret();
   securityUser = await owner.user.create({
     data: {
       email: `security-${suffix}@ada.gov.in`,
       name: 'Test Security',
       role: 'SECURITY',
-      totpSecret: securitySecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
-  const guideSecret = generateTotpSecret();
   guideUser = await owner.user.create({
     data: {
       email: `guide-${suffix}@ada.gov.in`,
       name: 'Test Guide',
       role: 'GUIDE',
-      totpSecret: guideSecret,
-      totpEnrolledAt: new Date(),
     },
   });
 
   // Log in each staff role agent
-  sponsorAgent = await loginStaffAgent(sponsorUser.email, sponsorSecret);
-  adminHrAgent = await loginStaffAgent(adminHrUser.email, adminSecret);
-  committeeAgent = await loginStaffAgent(committeeUser.email, committeeSecret);
-  directorAgent = await loginStaffAgent(directorUser.email, directorSecret);
-  securityAgent = await loginStaffAgent(securityUser.email, securitySecret);
-  guideAgent = await loginStaffAgent(guideUser.email, guideSecret);
+  sponsorAgent = await loginStaffAgent(sponsorUser.email);
+  adminHrAgent = await loginStaffAgent(adminHrUser.email);
+  committeeAgent = await loginStaffAgent(committeeUser.email);
+  directorAgent = await loginStaffAgent(directorUser.email);
+  securityAgent = await loginStaffAgent(securityUser.email);
+  guideAgent = await loginStaffAgent(guideUser.email);
 
   studentAgent = request.agent(publicApp);
 });
@@ -785,18 +765,12 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
       .expect(201);
 
     expect(created.body.user.isActive).toBe(true);
-    expect(created.body.user.authenticatorEnrolled).toBe(false);
 
     const disabled = await adminHrAgent
       .patch(`/api/staff/users/${created.body.user.id}`)
       .send({ isActive: false })
       .expect(200);
     expect(disabled.body.user.isActive).toBe(false);
-
-    const reset = await adminHrAgent
-      .post(`/api/staff/users/${created.body.user.id}/reset-authenticator`)
-      .expect(200);
-    expect(reset.body.reset).toBe(false);
 
     // A non-ADA address and a student role are both refused.
     await adminHrAgent

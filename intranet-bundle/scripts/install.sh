@@ -68,7 +68,6 @@ PORTAL_INTERNAL_DB_PASSWORD=$(secret)
 SESSION_SECRET=$(secret)
 OTP_PEPPER=$(secret)
 REFERRAL_HMAC_PEPPER=$(secret)
-TOTP_PEPPER=$(secret)
 
 SMTP_FROM="ADA Internship Portal <no-reply@ada.gov.in>"
 EOF
@@ -116,4 +115,4 @@ if [ -n "${IP:-}" ]; then
 fi
 echo
 echo "  Next: read docs/ADA-Portal-Intranet-Installation-Guide.pdf"
-echo "  Enrol a real authenticator: ./scripts/enroll-totp.sh admin.hr@ada.gov.in"
+echo "  Staff sign-in: the portal emails a one-time code to the @ada.gov.in address"

@@ -648,7 +648,7 @@ The internal dashboard has eight tabs, each gated by permissions:
 | **Seat Ledger** | Admin & HR, Director, directorate head | 50/25 capacity, reserved vs occupied, per-directorate breakdown |
 | **Attendance Report** / **Attendance Import** | Admin & HR, guide | Monthly report, CSV export/import |
 | **Audit Trail** | Admin & HR, Director | Actor, action, entity, IP, time |
-| **Staff & Access** | Admin & HR | Create/deactivate staff, reset authenticator, last-admin lockout guard |
+| **Staff & Access** | Admin & HR | Create/deactivate staff, last-admin lockout guard |
 | **Sponsors** | Admin & HR | Verify/reject other-DRDO sponsors |
 | **Account & Role** | Everyone | Session identity and effective server permissions |
 
@@ -723,7 +723,7 @@ User (staff) ── Sponsor ── ReferralCode ── Application ── Studen
 
 | Table | What it holds | Key rules |
 |---|---|---|
-| `users` | Staff accounts: email, role, authenticator secret, active flag | One of 7 staff roles; no student accounts |
+| `users` | Staff accounts: email, role, active flag | One of 7 staff roles; no student accounts |
 | `students` | Candidate identity: name, DOB, father, gender, nationality, Aadhaar last4 + HMAC, contacts, college, roll, photo | Unique on `(aadhaar_ref_hash, intake_year)` and `(email, intake_year)` |
 | `referral_codes` | HMAC of the code, prefix, sponsor, lab, level, intake year, entry channel, expiry, binding, usage, revocation | Plaintext never stored; 45-day validity for a new claim; quota 3 per sponsor per calendar year |
 | `receipt_register` | Receipt number, date received, college, letter reference/date, student, level, remarks, linked postal code | One row per posted letter; mints a `POSTAL` code, no sponsor quota used |
@@ -793,9 +793,9 @@ ada2/
 │   │   │   ├── routes/public/   auth, application, public-info
 │   │   │   ├── routes/internal/ staff auth, casework, referrals, config, users
 │   │   │   ├── services/        all business rules and transitions
-│   │   │   ├── lib/             crypto, totp, session, mailer, http, pdf, storage, logger
+│   │   │   ├── lib/             crypto, session, mailer, http, pdf, storage, logger
 │   │   │   ├── seed.ts          deterministic demo data
-│   │   │   └── scripts/         totp, totp:enroll, issue-code, create-admin
+│   │   │   └── scripts/         issue-code, create-admin
 │   │   └── tests/               65 Vitest tests (9 files)
 │   ├── web-public/              student/public SPA
 │   └── web-internal/            staff SPA
@@ -851,7 +851,7 @@ These are in-process intervals. They are fine for one container; they are not du
 
 **Staff (internal):**
 
-1. `@ada.gov.in` email.
+1. The email on the staff account: `@ada.gov.in` for ADA staff, the lab address for an other-DRDO sponsor.
 2. 6-digit email OTP (10 min, 5 attempts) — this alone signs the user in and mints the session. There is no authenticator second factor: staff using this portal have no mobile access, so first sign-in needs no enrolment either.
 
 **Student (public):**
@@ -881,7 +881,6 @@ These are in-process intervals. They are fine for one container; they are not du
 
 **What is not done (or only partly done):**
 
-- **Authorisation is not scoped to the actor's assignment.** The internal `GET /casework/applications`, `GET /casework/applications/:id` and the three packet PDF routes have **no `requirePermission` wrapper**. Any authenticated internal session can list and read every packet; document downloads are gated separately, but packet metadata and PDFs are not. Any guide can record attendance or complete **any** trainee, and any committee member can review **any** packet in `COMMITTEE_REVIEW`, not only their batch. Treat this as the first security fix before more staff roles are added, or before the intranet hosts anyone beyond the pilot group.
 - **No virus scanning/quarantine** — uploads are encrypted but unscanned.
 - **No row-level security** — directorate isolation is application-code, not database-enforced.
 - **No WAF, no TLS by default** — the intranet bundle runs plain HTTP and sets `COOKIE_SECURE=false`; put it behind a TLS terminator if it leaves localhost.
@@ -955,7 +954,7 @@ npm test
 
 65 tests (9 files):
 
-- **Hermetic:** RBAC, zone split, TOTP, PDF/feature flags.
+- **Hermetic:** RBAC, zone split, OTP, PDF/feature flags.
 - **Postgres-backed:** login flow, workflow lifecycle, access scope, receipt register, guideline rules. These run as the real runtime roles, so a missing grant fails an assertion instead of surfacing as a 500. They clean up their own rows and use the dev database — there is no separate `ada_portal_test` yet.
 
 No browser E2E. No CI.
@@ -1013,7 +1012,7 @@ The installer loads the images, writes `.env` with random secrets, starts the st
 
 `docker-compose.intranet.yml` sets `pull_policy: never` on every service. The host ports are public 4000, internal 4001, Postgres 5433 (bound to `127.0.0.1`).
 
-Scripts: `install`, `start`, `stop`, `status`, `backup`, `restore`, `enroll-totp`, `issue-referral`, `verify`.
+Scripts: `install`, `start`, `stop`, `status`, `backup`, `restore`, `issue-referral`, `verify`.
 
 **Packaging quirk:** the release zip contains only images, `db`, `scripts`, `docs`, compose, README and `.env.example`. It does **not** contain `prerequisites/` or `source/`, and `SHA256SUMS.txt` excludes them so checksums verify on the intranet PC. If the target PC has no Docker, carry the Docker installer separately. README now says this.
 
@@ -1047,7 +1046,7 @@ Current UI, captured from the running demo stack on 8 Dec 2026. Demo data only.
 | `docs/ui/02-status-check-form.jpeg` | Status check form |
 | `docs/ui/03-status-check-result.jpeg` | Status result with the stage rail |
 | `docs/ui/04-staff-login-email-otp.jpeg` | Staff login, mailbox code step with the development-code box |
-| `docs/ui/05-staff-login-totp.jpeg` | Staff login, authenticator step |
+| `docs/ui/05-staff-login.jpeg` | Staff login, mailbox-code step |
 | `docs/ui/06-staff-applications-inbox.jpeg` | Admin & HR applications list with filters and search |
 | `docs/ui/07-application-packet.jpeg` | Packet action panel (verify letter, screening, return, reject) and case details |
 
@@ -1194,7 +1193,7 @@ Each item is independently shippable. Do them in this order unless the Director 
 
 **Internal** (`/api/staff`):
 
-- `POST /auth/email/request`, `/auth/otp/verify`, `/auth/totp/verify`, `/auth/totp/enrol`, `/auth/logout`
+- `POST /auth/email/request`, `/auth/otp/verify`, `/auth/logout`
 - `GET /me`
 - `GET /casework/applications`, `/applications/:id`, `/applications/:id/summary-pdf`, `/offer-pdf`, `/certificate-pdf`
 - `POST /casework/applications/bulk`, `/applications/:id/verify-letter`, `/screen`, `/return`, `/reject-eligibility`, `/assign`, `/review`, `/decide`, `/verify-joining`, `/issue-pass`, `/attendance`, `/complete`, `/certificate`
@@ -1202,7 +1201,7 @@ Each item is independently shippable. Do them in this order unless the Director 
 - `POST /casework/attendance/import`, `/maintenance/sweep-no-shows`
 - `GET/POST /referrals`, `GET /referrals/my`, `POST /referrals/:codeId/revoke`, `GET /referrals/anomalies`
 - `GET /config`, `PUT /config/flags/:key`
-- `GET/POST /users`, `PATCH /users/:id`, `POST /users/:id/reset-authenticator`, `GET /users/sponsors`, `POST /users/sponsors/:id/verify`
+- `GET/POST /users`, `PATCH /users/:id`, `GET /users/sponsors`, `POST /users/sponsors/:id/verify`
 
 Exact paths, schemas and permission checks are in `apps/api/src/routes/**` and `packages/shared/src/**`.
 

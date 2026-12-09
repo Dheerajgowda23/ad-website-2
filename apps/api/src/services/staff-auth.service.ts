@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { isAdaEmail, permissionsForRole, type Role } from '@ada/shared';
 import type { Env } from '../config/env.js';
-import { badRequest, unauthorized } from '../lib/http.js';
+import { unauthorized } from '../lib/http.js';
 import { writeAudit } from '../lib/audit.js';
 import { issueChallenge, verifyChallenge, OTP_TTL_SECONDS } from './otp.service.js';
 
@@ -14,7 +14,6 @@ export interface StaffUserRow {
   employeeCode: string | null;
   directorateId: string | null;
   isActive: boolean;
-  totpSecret: string | null;
 }
 
 const findStaff = (prisma: PrismaClient, email: string): Promise<StaffUserRow | null> =>
@@ -29,7 +28,6 @@ const findStaff = (prisma: PrismaClient, email: string): Promise<StaffUserRow | 
         employeeCode: true,
         directorateId: true,
         isActive: true,
-        totpSecret: true,
       },
     })
     .then((user) => (user as StaffUserRow | null) ?? null);
@@ -37,28 +35,30 @@ const findStaff = (prisma: PrismaClient, email: string): Promise<StaffUserRow | 
 /**
  * Step one. The response is identical whether or not the address belongs to an
  * account: no enumeration on the staff login, which is the one page reachable
- * from the intranet at large.
+ * from the intranet at large. The address is not restricted to @ada.gov.in:
+ * Admin & HR also creates SPONSOR accounts for other DRDO labs, who sign in with
+ * their own official address. ADA addresses and known accounts get mail; an
+ * unknown outside address gets the same response but no mail.
  */
 export const requestStaffOtp = async (
   deps: { prisma: PrismaClient; env: Env },
   input: { email: string; ip: string | null },
 ): Promise<{ challengeId: string; expiresAt: Date; expiresInSeconds: number; devCode?: string }> => {
-  if (!isAdaEmail(input.email)) {
-    throw badRequest('EMAIL_NOT_ALLOWED', 'Staff sign in with an @ada.gov.in address');
-  }
+  const account = await findStaff(deps.prisma, input.email);
   const challenge = await issueChallenge(deps.prisma, deps.env, {
     email: input.email,
     purpose: 'STAFF_LOGIN',
     payload: { email: input.email },
     ip: input.ip,
+    deliver: isAdaEmail(input.email) || Boolean(account),
   });
   return { ...challenge, expiresInSeconds: OTP_TTL_SECONDS };
 };
 
 /**
  * Step two: the mailbox OTP is the sign-in. Staff have no mobile access on
- *Colours this intranet, so there is no authenticator second factor — possession
- * of the @ada.gov.in mailbox (one-time code) creates the session.
+ * this intranet, so there is no authenticator second factor — possession of
+ * the account's mailbox (one-time code) creates the session.
  */
 export const verifyStaffOtp = async (
   deps: { prisma: PrismaClient; env: Env },

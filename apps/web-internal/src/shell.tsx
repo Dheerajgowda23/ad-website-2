@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-const SIGN_IN_STEPS = ['Your ADA email address', 'The code sent to that mailbox', 'The code from your authenticator app'];
+const SIGN_IN_STEPS = ['The email on your staff account', 'The code sent to that mailbox'];
 
 export const BrandPanel = () => (
   <div className="relative hidden flex-col justify-between overflow-hidden bg-ink px-12 py-12 text-white lg:flex">
@@ -25,7 +25,7 @@ export const BrandPanel = () => (
       </p>
     </div>
     <div className="relative max-w-md border-t border-white/10 pt-6">
-      <p className="text-sm font-semibold text-slate-200">Signing in takes three things</p>
+      <p className="text-sm font-semibold text-slate-200">Signing in takes two things</p>
       <ol className="mt-3 space-y-2 text-sm text-slate-300">
         {SIGN_IN_STEPS.map((text, index) => (
           <li key={text} className="flex gap-3">
@@ -56,7 +56,7 @@ export const AuthShell = ({ children }: { children: ReactNode }) => (
 
 export const ZoneBadge = () => <span className="badge badge-neutral">Intranet</span>;
 
-/** Progress through sign-in. Enrolment (step 4) is the first-time variant of step 3. */
+/** Progress through sign-in: email, then the mailbox code. */
 export const StepDots = ({ step }: { step: number }) => {
   const shown = Math.min(step, 2);
   return (

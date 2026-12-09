@@ -117,7 +117,7 @@ CONTENT = [
         "  db/grants.sql                  creates the two restricted database roles",
         "  db/init-roles.sh               feeds the generated role passwords to grants.sql",
         "  scripts/                       install, start, stop, status, logs, backup, restore,",
-        "                                 enrol-totp, issue-referral, use-host, verify",
+        "                                 issue-referral, use-host, verify",
         "                                 (.sh for Linux/macOS, .ps1 for Windows)",
         "  docs/                          this guide (PDF and DOCX), TESTING.md, TEST-DATA.md, gap analysis",
         "  SHA256SUMS.txt                 checksums to prove the copy is intact",
@@ -218,8 +218,7 @@ CONTENT = [
         "Enter a staff email from seed-output.txt, for example admin.hr@ada.gov.in.",
         "Request the code. In pilot mode the six-digit code appears in a dashed \"development code\" box on "
         "the screen, because there is no mail server yet. In production mode it is emailed instead.",
-        "Enter the code. The portal now asks for the authenticator code. In pilot mode that code is also "
-        "shown on screen. In production, use the phone that was enrolled for that account.",
+        "Enter the code. That signs you in; there is no authenticator step.",
         "You land on the dashboard for that role.",
     ]),
     ("h2", "8.2 Student (public zone)"),
@@ -256,12 +255,12 @@ CONTENT = [
         ["COMMITTEE", "committee@ada.gov.in", "Score assigned packets"],
         ["SECURITY", "security@ada.gov.in", "Reporting-day queue, passes, document checks"],
         ["GUIDE", "guide@ada.gov.in", "Trainees, attendance, clearance"],
-        ["DIRECTORATE_HEAD", "dh.lrde@ada.gov.in", "Confirm guide and capacity, approve topics"],
+        ["DIRECTORATE_HEAD", "dh.lrde@ada.gov.in", "Read their directorate's applications and seat position"],
         ["SPONSOR", "sponsor.lrde@ada.gov.in", "Issue and manage referral codes"],
     ]),
-    ("note", "These accounts exist so the system can be demonstrated and tested. Before real use, rename or "
-             "disable them, enrol a real authenticator for every person (section 11), and turn off "
-             "development OTP echo (section 12)."),
+    ("note", "These accounts exist so the system can be demonstrated and tested. Before real use, create "
+             "your own staff accounts and disable the demo accounts, and turn off development OTP echo "
+             "(section 12)."),
 
     ("h2", "8.5 Demo applications"),
     ("p", "The seed creates one application for every one of the 20 pipeline statuses, so every screen "
@@ -290,7 +289,6 @@ CONTENT = [
         ["Logs", "docker logs -f ada-api-internal", "./scripts/logs.sh internal"],
         ["Backup database", ".\\scripts\\backup.ps1", "./scripts/backup.sh"],
         ["Restore", ".\\scripts\\restore.ps1 -Dump backups\\ada-....dump", "./scripts/restore.sh backups/ada-....dump"],
-        ["Enrol authenticator", ".\\scripts\\enroll-totp.ps1 <email>", "./scripts/enroll-totp.sh <email>"],
         ["Issue referral", ".\\scripts\\issue-referral.ps1 -Level UG -Name X -Email y", "./scripts/issue-referral.sh UG X y"],
         ["Change portal host", "edit .env, then start.ps1", "./scripts/use-host.sh <host>"],
         ["Verify the install", "docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools node /app/verify.mjs", "same command"],
@@ -325,14 +323,14 @@ CONTENT = [
     ("table", [
         ["Setting", "Meaning"],
         ["PORTAL_ENV", "development or production. Production disables the on-screen OTP echo."],
-        ["ALLOW_DEV_OTP", "true shows OTP and TOTP codes on the login screen. Must be false in production."],
+        ["ALLOW_DEV_OTP", "true shows the OTP on the login screen. Must be false in production."],
         ["COOKIE_SECURE", "true only behind HTTPS. Over plain http it must be false or the browser drops the session cookie."],
         ["PUBLIC_APP_ORIGIN", "The exact URL staff and students use for port 4000. Must match the browser address."],
         ["INTERNAL_APP_ORIGIN", "The exact URL for port 4001."],
         ["PUBLIC_HOST_PORT / INTERNAL_HOST_PORT", "Host ports mapped into the containers. Default 4000 / 4001."],
         ["POSTGRES_*", "Database name, owner and passwords. Generated at install; keep them."],
         ["PORTAL_PUBLIC_DB_PASSWORD / PORTAL_INTERNAL_DB_PASSWORD", "Passwords for the two restricted database roles."],
-        ["SESSION_SECRET, OTP_PEPPER, REFERRAL_HMAC_PEPPER, TOTP_PEPPER", "Signing and hashing secrets. Changing them invalidates sessions, pending OTPs and referral lookups."],
+        ["SESSION_SECRET, OTP_PEPPER, REFERRAL_HMAC_PEPPER", "Signing and hashing secrets. Changing them invalidates sessions, pending OTPs and referral lookups."],
         ["FILE_ENCRYPTION_KEY", "Key that encrypts uploaded documents at rest (AES-256-GCM). Defaults to SESSION_SECRET on a pilot install; set it explicitly and keep it with the backups, or a restored database cannot decrypt a single document."],
         ["COMMITTEE_QUORUM", "Committee reviews required before a packet leaves committee review. Default 2, capped by the members assigned to the batch."],
         ["SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / SMTP_FROM", "Internal mail relay used for OTP and notification email."],
@@ -346,17 +344,14 @@ CONTENT = [
           "writes with a FOREIGN_ORIGIN error. Fix it with the use-host script (Linux) or by editing both "
           "origin lines in .env and restarting (Windows)."),
 
-    ("h1", "11. Real staff sign-in: enrol authenticators"),
-    ("p", "The seeded TOTP secrets are a development convenience. For real users, enrol each person's phone:"),
-    ("code", [".\\scripts\\enroll-totp.ps1 admin.hr@ada.gov.in      # prints a QR in the terminal",
-              ".\\scripts\\enroll-totp.ps1 director@ada.gov.in --qr C:\\temp\\director.png"]),
-    ("p", "The script prints a QR code and an otpauth:// URI, and replaces the account's previous secret. "
-          "Show the QR to the person and have them scan it with Microsoft Authenticator, Google "
-          "Authenticator or FreeOTP. Do not send the secret by email."),
-    ("p", "A staff member whose account has no authenticator is enrolled at sign-in: after the email "
-          "code, the portal shows the QR and asks for the first authenticator code, then stores the "
-          "secret. No command line is needed for that person. Rotation is the command above: run it again "
-          "and the old secret stops working immediately."),
+    ("h1", "11. Real staff sign-in"),
+    ("p", "Staff sign in with the official address on their account: @ada.gov.in for ADA staff, or the lab "
+          "address for a sponsor from another DRDO lab. The portal emails a six-digit code, and entering "
+          "it creates the session. There is no password, no authenticator app and no first-sign-in "
+          "enrolment, because staff work on the intranet without mobile access."),
+    ("p", "Create each person's account in **Staff accounts** (Admin & HR) before they sign in. The role on "
+          "the account decides what they can do. To stop someone signing in, deactivate their account; "
+          "that takes effect immediately for new requests."),
 
     ("h1", "12. Turning on production mode"),
     ("p", "Pilot mode exists so the portal can be demonstrated without mail. Before it is used for real "
@@ -369,9 +364,8 @@ CONTENT = [
         "Decide on HTTPS. If a reverse proxy terminates TLS in front of the portal, set COOKIE_SECURE=true "
         "and use https:// in the two origin values. If the portal stays on plain http inside the intranet, "
         "leave COOKIE_SECURE=false and record that decision.",
-        "Enrol a real authenticator for every staff account and disable the demo accounts you do not need.",
-        "Confirm the server clock is synchronised (NTP). TOTP codes are time-based; a clock minutes out of "
-        "step rejects correct codes.",
+        "Create real staff accounts and disable the demo accounts you do not need.",
+        "Confirm the server clock is synchronised (NTP); sign-in codes expire after 10 minutes.",
         "Take a backup, then rehearse a restore.",
         "Restrict port 4001 to the ADA intranet at the firewall, and keep 5433 on loopback only.",
     ]),
@@ -408,7 +402,7 @@ CONTENT = [
         ["OTP shown despite ALLOW_DEV_OTP=false", "PORTAL_ENV is still development", "Set PORTAL_ENV=production and restart"],
         ["Sign-in appears to succeed, then you are logged out", "COOKIE_SECURE=true over http", "Set COOKIE_SECURE=false, or serve the portal over HTTPS"],
         ["403 FOREIGN_ORIGIN on save", "Origin in .env differs from the browser address", "Fix PUBLIC_APP_ORIGIN / INTERNAL_APP_ORIGIN, restart"],
-        ["Authenticator code always rejected", "Server clock drift", "Enable NTP time sync and try again"],
+        ["Sign-in code always rejected", "Server clock drift", "Enable NTP time sync and try again"],
         ["Too many requests (429)", "OTP rate limit: 5 attempts per 10 minutes per IP", "Wait, or restart the affected API container"],
         ["Referral code rejected", "Used, expired, revoked, or wrong lab/year", "Issue a new code; the error is deliberately generic"],
         ["Browser shows an old page after an upgrade", "Cached assets", "Hard refresh (Ctrl+F5); index.html is served no-store"],
@@ -425,7 +419,7 @@ CONTENT = [
         "4001 reachable only from the ADA intranet.",
         ".env readable by the service account only, and never copied into a ticket or an email.",
         "ALLOW_DEV_OTP=false and PORTAL_ENV=production for real data.",
-        "Every staff account has its own enrolled authenticator; no shared logins.",
+        "Every staff member signs in with their own mailbox; no shared logins.",
         "Backups taken daily, stored off the machine, and one restore rehearsed.",
         "Audit log reviewed - every sign-in, referral redemption, status change, document download and permission denial is in it.",
         "Aadhaar is stored as last four digits plus a keyed hash only; the portal never asks for the full number.",
@@ -439,7 +433,7 @@ CONTENT = [
         "records; the file store (MinIO/ClamAV) is not wired yet, so verification currently records a human "
         "decision rather than viewing an uploaded scan.",
         "Resume review, virus-scan quarantine, WAF rules and alerting (milestone M7 hardening).",
-        "LDAP/AD single sign-on: email OTP plus TOTP is the v1 login; the LDAP seam is left open.",
+        "LDAP/AD single sign-on: email OTP is the v1 login; the LDAP seam is left open.",
         "SMS, payments/stipend, eSign, translations and a mobile app are deliberately out of scope.",
     ]),
 
