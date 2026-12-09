@@ -41,7 +41,7 @@ CONTENT = [
           "this guide."),
     ("table", [
         ["Component", "Version in this bundle", "Runs as"],
-        ["ada-portal-api", "1.1.0 (linux/amd64)", "Two containers: public and internal"],
+        ["ada-portal-api", "1.2.0 (linux/amd64)", "Two containers: public and internal"],
         ["PostgreSQL", "16-alpine", "One container, data in a Docker volume"],
         ["User interfaces", "Built into the API image", "Served by the same process as its API"],
     ]),
@@ -112,7 +112,7 @@ CONTENT = [
         "  docker-compose.intranet.yml    the stack definition",
         "  .env.example                   configuration template (installer writes .env)",
         "  images/                        the two Docker images (the portal and its dependencies)",
-        "    ada-portal-api-1.1.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API",
+        "    ada-portal-api-1.2.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API",
         "    postgres-16-alpine-linux-amd64.tar.gz       PostgreSQL 16",
         "  db/grants.sql                  creates the two restricted database roles",
         "  db/init-roles.sh               feeds the generated role passwords to grants.sql",

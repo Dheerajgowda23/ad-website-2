@@ -1,5 +1,5 @@
 ADA INTERNSHIP & PROJECT WORK PORTAL
-Offline intranet bundle - version 1.1.0 (build 2026-12-08)
+Offline intranet bundle - version 1.2.0 (build 2026-12-09)
 =================================================================
 
 READ THIS FIRST
@@ -9,7 +9,7 @@ READ THIS FIRST
   intranet PC has no internet. That is the error you saw.
 
   Everything the portal needs is already inside this folder:
-    images\ada-portal-api-1.1.0-linux-amd64.tar.gz   the portal (API + both UIs)
+    images\ada-portal-api-1.2.0-linux-amd64.tar.gz   the portal (API + both UIs)
     images\postgres-16-alpine-linux-amd64.tar.gz     the database
     docker-compose.intranet.yml                      how to run them
     scripts\install.ps1 / install.sh                 one-command installer
@@ -40,10 +40,12 @@ WINDOWS - EXACT STEPS
   4. Open the portal:
        Students / other labs : http://localhost:4000
        ADA staff             : http://localhost:4001
-     Accounts and TOTP secrets are in seed-output.txt. The three student sign-in
-     codes are fixed (LRDE-26-DEMU-G239, LRDE-26-DEMU-G476, LRDE-26-DEMP-G58D)
-     with their emails - see docs\TESTING.md section 5. Every login and every
-     seeded case, one per status, is listed on one page in docs\TEST-DATA.md.
+     The seeded staff accounts are in seed-output.txt; sign in with the email
+     and the six-digit code the portal shows on screen. The three student
+     sign-in codes are fixed (LRDE-26-DEMU-G239, LRDE-26-DEMU-G476,
+     LRDE-26-DEMP-G58D) with their emails - see docs\TESTING.md section 5.
+     Every login and every seeded case, one per status, is listed on one page
+     in docs\TEST-DATA.md.
 
   5. Prove it works, in one command:
        docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools node /app/verify.mjs
@@ -70,9 +72,9 @@ IF THE SCRIPT IS NOT AN OPTION - RUN IT BY HAND
   In PowerShell, inside this folder:
 
     docker load -i .\images\postgres-16-alpine-linux-amd64.tar.gz
-    docker load -i .\images\ada-portal-api-1.1.0-linux-amd64.tar.gz
+    docker load -i .\images\ada-portal-api-1.2.0-linux-amd64.tar.gz
     docker images
-      # you must see postgres:16-alpine and ada-portal-api:1.1.0
+      # you must see postgres:16-alpine and ada-portal-api:1.2.0
 
     docker compose -f docker-compose.intranet.yml up -d
     docker compose -f docker-compose.intranet.yml ps
@@ -124,7 +126,6 @@ EVERYDAY COMMANDS
   .\scripts\start.ps1              ./scripts/start.sh
   .\scripts\stop.ps1               ./scripts/stop.sh
   .\scripts\backup.ps1             ./scripts/backup.sh
-  .\scripts\enroll-totp.ps1 X      ./scripts/enroll-totp.sh X
   .\scripts\issue-referral.ps1     ./scripts/issue-referral.sh
 
 -----------------------------------------------------------------

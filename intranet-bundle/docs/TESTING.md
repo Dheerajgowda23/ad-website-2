@@ -4,7 +4,7 @@ Everything here assumes you are in the bundle folder (the one with `docker-compo
 `images\`, `scripts\` and `README.txt`) on the intranet PC, after `install.ps1` / `install.sh` has
 finished. No internet, no source code, no npm - only Docker.
 
-Version 1.1.0. Last verified against image `ada-portal-api:1.1.0`.
+Version 1.2.0. Last verified against image `ada-portal-api:1.2.0`.
 
 ---
 

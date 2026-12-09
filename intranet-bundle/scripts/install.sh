@@ -115,4 +115,4 @@ if [ -n "${IP:-}" ]; then
 fi
 echo
 echo "  Next: read docs/ADA-Portal-Intranet-Installation-Guide.pdf"
-echo "  Staff sign-in: the portal emails a one-time code to the @ada.gov.in address"
+echo "  Staff sign-in: the email on the account, then the one-time code (shown on screen in pilot mode)"

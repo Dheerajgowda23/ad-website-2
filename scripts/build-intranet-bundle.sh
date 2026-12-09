@@ -11,6 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${1:-1.0.0}"
 PLATFORM="${2:-linux/amd64}"
+case "$PLATFORM" in */*) ;; *) PLATFORM="linux/$PLATFORM" ;; esac
 BUNDLE="intranet-bundle"
 IMAGE="ada-portal-api:${VERSION}"
 
@@ -20,11 +21,17 @@ say "Checking the offline prerequisites (Docker installers)"
 ./scripts/fetch-prerequisites.sh
 
 say "Building ${IMAGE} for ${PLATFORM}"
-# --pull resolves the base-image manifest from the registry. Without it, BuildKit
-# can answer "no match for platform in manifest" from a stale local record.
+# Docker Desktop's default (docker) driver can answer "no match for platform in
+# manifest" when the host is arm64 and the target is amd64. A docker-container
+# builder keeps its own image store, so cross-building is reliable. Reuse it on
+# later builds; the first run pulls the builder image. Do not pass --pull: on
+# this Docker version it reintroduces the same manifest error.
+BUILDER="ada-${PLATFORM//\//-}-builder"
+docker buildx inspect "$BUILDER" >/dev/null 2>&1 \
+  || docker buildx create --name "$BUILDER" --driver docker-container >/dev/null
 docker buildx build \
+  --builder "$BUILDER" \
   --platform "$PLATFORM" \
-  --pull \
   -f Dockerfile.api \
   -t "$IMAGE" \
   --load .
@@ -36,8 +43,8 @@ say "Saving images"
 mkdir -p "$BUNDLE/images"
 # One API version per bundle; a leftover tarball from an older build would double the zip.
 rm -f "$BUNDLE"/images/ada-portal-api-*.tar.gz
-docker save "$IMAGE" | gzip -9 > "$BUNDLE/images/ada-portal-api-${VERSION}-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
-docker save postgres:16-alpine | gzip -9 > "$BUNDLE/images/postgres-16-alpine-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
+docker save --platform "$PLATFORM" "$IMAGE" | gzip -9 > "$BUNDLE/images/ada-portal-api-${VERSION}-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
+docker save --platform "$PLATFORM" postgres:16-alpine | gzip -9 > "$BUNDLE/images/postgres-16-alpine-$(echo "$PLATFORM" | tr '/' '-').tar.gz"
 
 say "Copying deployment files"
 mkdir -p "$BUNDLE/db" "$BUNDLE/docs" "$BUNDLE/scripts"
