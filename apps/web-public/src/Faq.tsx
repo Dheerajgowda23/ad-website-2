@@ -23,7 +23,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: 'Which documents do I need?',
-    a: 'To apply: a scan of the recommendation letter on college letterhead, signed and sealed by the Principal/HOD. To report: a police clearance certificate, a valid photo ID, and the undertaking countersigned by your Principal/HOD.',
+    a: 'To apply: a scan of the signed and sealed college recommendation letter (PDF), passport-size photo (JPG only), marksheets of all completed semesters (PDF), copy of latest Aadhaar card (PDF), and college ID card copy (PDF). To report: a police clearance certificate, a valid photo ID, and the undertaking countersigned by your Principal/HOD.',
   },
   {
     q: 'Can I change my application after submitting it?',
@@ -35,7 +35,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: 'What happens to my Aadhaar number?',
-    a: 'Only the last four digits are stored, and they are masked on every screen and document.',
+    a: 'Only the first two and last four digits are collected and stored, and they are masked on every screen and document (for example, 48XXXXXX4821). Uploaded Aadhaar copies are encrypted at rest.',
   },
   {
     q: 'How can someone check my certificate?',

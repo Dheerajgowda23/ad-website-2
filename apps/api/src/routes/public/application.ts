@@ -7,6 +7,7 @@ import {
   studentSubmitSchema,
   studentEditSchema,
   documentUploadSchema,
+  durationProblem,
   maskAadhaar,
 } from '@ada/shared';
 import {
@@ -18,13 +19,13 @@ import {
   respondToStudentOffer,
   uploadStudentDocument,
   readStudentDocument,
+  buildApplicationSummaryPdf,
 } from '../../services/application.service.js';
 import { downloadName } from '../../lib/storage.js';
 import {
   generateCoveringLetterPdf,
   generateRecommendationLetterTemplatePdf,
   generateUndertakingPdf,
-  generateApplicationSummaryPdf,
   generateOfferLetterPdf,
   generateCertificatePdf,
 } from '../../services/pdf.service.js';
@@ -192,12 +193,14 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
       ['date of birth', app.student.dob],
       ['father’s name', app.student.fatherName],
       ['gender', app.student.gender],
+      ['category', app.student.category],
       ['mobile number', app.student.phone],
       ['permanent address', app.student.permanentAddress],
       ['college name', app.student.collegeName],
       ['university name', app.student.universityName],
       ['roll number', app.student.rollNumber],
       ['college address', app.student.collegeAddress],
+      ['college contact number', app.student.collegePhone],
       ['discipline', app.discipline],
       ['branch code', app.branchCode],
       ['degree', app.degree],
@@ -208,6 +211,7 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
       ['start date', app.startDate],
       ['end date', app.endDate],
       ['proposed project topic', app.topic],
+      ['synopsis', app.synopsis],
       ['Aadhaar first 2 digits', app.student.aadhaarFirst2],
       ['Aadhaar last 4 digits', app.student.aadhaarLast4],
     ];
@@ -217,6 +221,16 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
         'TEMPLATE_DETAILS_INCOMPLETE',
         `Fill every field before downloading the letter. Missing: ${missing.join(', ')}.`,
       );
+    }
+    const startIso = app.startDate?.toISOString().slice(0, 10) ?? null;
+    const endIso = app.endDate?.toISOString().slice(0, 10) ?? null;
+    const durationIssue = durationProblem(app.level, app.durationWeeks, startIso, endIso);
+    if (durationIssue) {
+      throw badRequest('TEMPLATE_DETAILS_INVALID', durationIssue);
+    }
+    const synopsisWords = (app.synopsis ?? '').trim().split(/\s+/).filter(Boolean).length;
+    if (synopsisWords > 150) {
+      throw badRequest('TEMPLATE_DETAILS_INVALID', 'Synopsis must not exceed 150 words.');
     }
     return app;
   };
@@ -229,6 +243,7 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
     universityName: app.student.universityName,
     rollNumber: app.student.rollNumber,
     collegeAddress: app.student.collegeAddress,
+    collegePhone: app.student.collegePhone,
     phone: app.student.phone,
     email: app.student.email,
     permanentAddress: app.student.permanentAddress,
@@ -247,15 +262,16 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
   });
 
   // Download pre-filled college recommendation letter PDF
-  router.get('/documents/recommendation-template', async (_req, res, next) => {
+  router.get('/documents/recommendation-template', async (req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
       const pdfBytes = await generateRecommendationLetterTemplatePdf(templateData(app));
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="ADA-College-Recommendation-${app.applicationNo || 'Template'}.pdf"`,
+        `${disposition}; filename="ADA-College-Recommendation-${app.applicationNo || 'Template'}.pdf"`,
       );
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
@@ -265,15 +281,16 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
 
   // Download the student's undertaking (Annexure-II terms), pre-filled for
   // signature and countersignature by Principal/HOD.
-  router.get('/documents/undertaking-template', async (_req, res, next) => {
+  router.get('/documents/undertaking-template', async (req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
       const pdfBytes = await generateUndertakingPdf(templateData(app));
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="ADA-Undertaking-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
+        `${disposition}; filename="ADA-Undertaking-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
       );
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
@@ -282,15 +299,16 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
   });
 
   // Download the student's covering letter to the Director, pre-filled.
-  router.get('/documents/covering-letter-template', async (_req, res, next) => {
+  router.get('/documents/covering-letter-template', async (req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const app = await templateAppOrThrow(String(res.locals.applicationId ?? ''));
       const pdfBytes = await generateCoveringLetterPdf(templateData(app));
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="ADA-Covering-Letter-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
+        `${disposition}; filename="ADA-Covering-Letter-${app.student.fullName?.replace(/\s+/g, '-') || 'Student'}.pdf"`,
       );
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
@@ -299,48 +317,19 @@ export const publicApplicationRouter = (deps: AppDeps): Router => {
   });
 
   // Download application summary PDF
-  router.get('/documents/summary-pdf', async (_req, res, next) => {
+  router.get('/documents/summary-pdf', async (req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const applicationId = String(res.locals.applicationId ?? '');
-      const app = await deps.prisma.application.findUnique({
-        where: { id: applicationId },
-        include: { student: true, lab: true, sponsor: true },
-      });
-      if (!app) throw badRequest('NOT_FOUND', 'Application not found');
-
-      const pdfBytes = await generateApplicationSummaryPdf({
-        applicationNo: app.applicationNo || 'Draft',
-        intakeYear: app.intakeYear,
-        studentName: app.student.fullName,
-        email: app.student.email,
-        phone: app.student.phone,
-        gender: app.student.gender,
-        dob: app.student.dob ? app.student.dob.toISOString().slice(0, 10) : '',
-        nationality: app.student.nationality,
-        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
-        collegeName: app.student.collegeName || 'Accredited Institution',
-        degree: app.degree || '',
-        discipline: app.discipline || '',
-        semester: app.semester || 0,
-        yearOfStudy: app.yearOfStudy || 0,
-        cgpa: app.cgpa ? String(app.cgpa) : '',
-        level: app.level,
-        sponsorName: app.sponsor?.fullName ?? 'Employee',
-        labName: app.lab.name,
-        durationWeeks: app.durationWeeks,
-        startDate: app.startDate ? app.startDate.toISOString().slice(0, 10) : null,
-        endDate: app.endDate ? app.endDate.toISOString().slice(0, 10) : null,
-        topic: app.topic,
-        synopsis: app.synopsis,
-        status: app.status,
-        submittedAt: app.submittedAt ? app.submittedAt.toISOString() : null,
-      });
-
+      const { applicationNo, pdfBytes } = await buildApplicationSummaryPdf(
+        { prisma: deps.prisma, env: deps.env },
+        applicationId,
+      );
+      const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="ADA-Application-${app.applicationNo || 'Summary'}.pdf"`,
+        `${disposition}; filename="ADA-Application-${applicationNo || 'Summary'}.pdf"`,
       );
       res.send(Buffer.from(pdfBytes));
     } catch (err) {

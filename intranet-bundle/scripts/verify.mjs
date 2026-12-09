@@ -98,7 +98,7 @@ const request = async (base, path, options = {}) => {
   return { status: res.status, json, text, cookie: setCookies.map((value) => value.split(';')[0]).join('; ') };
 };
 
-/** Three steps, exactly as the browser does them: email -> mailbox OTP -> authenticator. */
+/** Two steps, exactly as the browser does them: email -> mailbox OTP (staff have no mobile access, so no authenticator). */
 const staffLogin = async (email) => {
   const first = await request(INTERNAL_URL, '/api/staff/auth/email/request', { method: 'POST', body: { email } });
   expect(first.status === 202, `email/request returned HTTP ${first.status}`);
@@ -108,16 +108,9 @@ const staffLogin = async (email) => {
     method: 'POST',
     body: { challengeId: first.json.challengeId, code: first.json.devCode },
   });
-  expect(second.status === 200, `otp/verify returned HTTP ${second.status}`);
-  expect(second.json?.devTotpCode, 'no devTotpCode returned - set ALLOW_DEV_OTP=true in .env');
-
-  const third = await request(INTERNAL_URL, '/api/staff/auth/totp/verify', {
-    method: 'POST',
-    body: { pendingId: second.json.pendingId, code: second.json.devTotpCode },
-  });
-  expect(third.status === 200, `totp/verify returned HTTP ${third.status} ${third.text.slice(0, 120)}`);
-  expect(third.cookie, 'login succeeded but no session cookie was set');
-  return { user: third.json.user, permissions: third.json.permissions ?? [], cookie: third.cookie };
+  expect(second.status === 200, `otp/verify returned HTTP ${second.status} ${second.text.slice(0, 120)}`);
+  expect(second.cookie, 'login succeeded but no session cookie was set');
+  return { user: second.json.user, permissions: second.json.permissions ?? [], cookie: second.cookie };
 };
 
 const main = async () => {
@@ -173,7 +166,7 @@ const main = async () => {
     return `401 ${res.json?.error?.code ?? ''}`.trim();
   });
 
-  console.log('\n[3] Staff sign-in (all three steps) and role gate');
+  console.log('\n[3] Staff sign-in (email + mailbox code) and role gate');
 
   let admin;
   await check('ADMIN_HR signs in and becomes an ADMIN_HR session', async () => {

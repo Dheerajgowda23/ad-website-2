@@ -41,6 +41,7 @@ interface Packet {
     topic: string | null;
     synopsis: string | null;
     achievements: string | null;
+    referenceIssuedBy: string | null;
     employeeChildFlag: boolean;
     revision: number;
     submittedAt: string | null;
@@ -64,6 +65,7 @@ interface Packet {
     universityName: string | null;
     rollNumber: string | null;
     collegeAddress: string | null;
+    collegePhone: string | null;
     category: string | null;
   };
   entryChannel: 'REFERRED' | 'OPEN' | 'POSTAL' | 'NOMINATED';
@@ -86,8 +88,11 @@ interface Packet {
 const DOC_NAMES: Record<string, string> = {
   COLLEGE_LETTER: 'College recommendation letter',
   RECOMMENDATION_LETTER: 'Recommendation letter',
+  MARKSHEET: 'Marksheet of all semesters',
+  AADHAAR_CARD: 'Copy of latest Aadhaar card',
+  COLLEGE_ID_CARD: 'College ID card copy',
   UNDERTAKING: 'Signed undertaking',
-  PHOTO: 'Photograph',
+  PHOTO: 'Passport-size photograph',
   SIGNED_DECLARATION: 'Signed declaration',
   POLICE_CLEARANCE: 'Police clearance certificate',
   ID_PROOF: 'Photo ID',
@@ -339,6 +344,7 @@ export const ApplicationDetailPage = () => {
             <Facts
               items={[
                 ['College', p.student.collegeName],
+                ['College contact no.', p.student.collegePhone],
                 ['University', p.student.universityName],
                 ['College address', p.student.collegeAddress],
                 ['Roll / enrolment number', p.student.rollNumber],
@@ -347,6 +353,7 @@ export const ApplicationDetailPage = () => {
                 ['Branch code', a.branchCode],
                 ['Semester / year', [a.semester, a.yearOfStudy].filter(Boolean).join(' · ')],
                 ['CGPA', a.cgpa],
+                ['Reference letter issued by', a.referenceIssuedBy],
                 ['Achievements', a.achievements],
                 ['Child of ADA employee', a.employeeChildFlag ? 'Yes' : 'No'],
               ]}
@@ -386,9 +393,14 @@ export const ApplicationDetailPage = () => {
                       </p>
                     </div>
                     {(can('screening:read') || can('committee:read') || (can('document:verify') && ['POLICE_CLEARANCE', 'ID_PROOF', 'UNDERTAKING'].includes(doc.kind))) && (
-                      <a className="btn-secondary btn-sm" href={`/api/staff/casework/applications/${a.id}/documents/${doc.id}/download`}>
-                        Download
-                      </a>
+                      <div className="flex items-center gap-2">
+                        <a className="btn-ghost btn-sm" href={`/api/staff/casework/applications/${a.id}/documents/${doc.id}/download?inline=1`} target="_blank" rel="noreferrer">
+                          Preview
+                        </a>
+                        <a className="btn-secondary btn-sm" href={`/api/staff/casework/applications/${a.id}/documents/${doc.id}/download`}>
+                          Download
+                        </a>
+                      </div>
                     )}
                   </li>
                 ))}

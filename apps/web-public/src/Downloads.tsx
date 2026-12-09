@@ -10,14 +10,8 @@ const ITEMS: { title: string; detail: string; href: string; action: string; inte
     internal: true,
   },
   {
-    title: 'College recommendation letter: blank format',
-    detail: 'For the Principal/HOD to print on college letterhead, sign and seal.',
-    href: '/api/public/info/guidelines/annexure-blank',
-    action: 'Download PDF',
-  },
-  {
-    title: 'Recommendation letter filled in with your details',
-    detail: 'Available in your application, under Documents, once you have signed in.',
+    title: 'College recommendation letter, covering letter & undertaking',
+    detail: 'Pre-filled in ADA’s exact format and unlocked inside your application only after all required personal, college and proposed project details are filled.',
     href: '/login',
     action: 'Sign in',
     internal: true,

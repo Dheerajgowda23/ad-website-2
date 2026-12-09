@@ -58,10 +58,10 @@ export const ZoneBadge = () => <span className="badge badge-neutral">Intranet</s
 
 /** Progress through sign-in. Enrolment (step 4) is the first-time variant of step 3. */
 export const StepDots = ({ step }: { step: number }) => {
-  const shown = Math.min(step, 3);
+  const shown = Math.min(step, 2);
   return (
     <p className="text-sm text-muted" aria-live="polite">
-      Step {shown} of 3
+      Step {shown} of 2
     </p>
   );
 };

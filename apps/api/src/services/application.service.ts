@@ -19,9 +19,10 @@ import {
   notifyApplicationSubmitted,
   notifyOfferAccepted,
 } from './notification.service.js';
+import { generateApplicationSummaryPdf } from './pdf.service.js';
 
-const hashAadhaar = (aadhaarLast4: string, env: Env): string =>
-  hmacHex(aadhaarLast4, env.SESSION_SECRET);
+const hashAadhaar = (aadhaarLast4: string, env: Env, aadhaarFirst2?: string | null): string =>
+  hmacHex(`${aadhaarFirst2 ?? ''}:${aadhaarLast4}`, env.SESSION_SECRET);
 
 export const saveStudentDraft = async (
   deps: { prisma: PrismaClient; env: Env },
@@ -51,18 +52,23 @@ export const saveStudentDraft = async (
         ...(input.aadhaarLast4
           ? {
               aadhaarLast4: input.aadhaarLast4,
-              aadhaarRefHash: hashAadhaar(input.aadhaarLast4, deps.env),
+              aadhaarRefHash: hashAadhaar(
+                input.aadhaarLast4,
+                deps.env,
+                input.aadhaarFirst2 ?? application.student.aadhaarFirst2,
+              ),
             }
           : {}),
         ...(input.aadhaarFirst2 ? { aadhaarFirst2: input.aadhaarFirst2 } : {}),
         ...(input.phone ? { phone: input.phone } : {}),
         ...(input.altPhone !== undefined ? { altPhone: input.altPhone } : {}),
         ...(input.permanentAddress ? { permanentAddress: input.permanentAddress } : {}),
-        ...(input.localAddress ? { localAddress: input.localAddress } : {}),
+        ...(input.localAddress !== undefined ? { localAddress: input.localAddress } : {}),
         ...(input.collegeName ? { collegeName: input.collegeName } : {}),
         ...(input.universityName ? { universityName: input.universityName } : {}),
         ...(input.rollNumber ? { rollNumber: input.rollNumber } : {}),
         ...(input.collegeAddress ? { collegeAddress: input.collegeAddress } : {}),
+        ...(input.collegePhone !== undefined ? { collegePhone: input.collegePhone } : {}),
         ...(input.category ? { category: input.category } : {}),
       },
     });
@@ -82,6 +88,7 @@ export const saveStudentDraft = async (
         ...(input.topic ? { topic: input.topic } : {}),
         ...(input.synopsis ? { synopsis: input.synopsis } : {}),
         ...(input.achievements !== undefined ? { achievements: input.achievements } : {}),
+        ...(input.referenceIssuedBy !== undefined ? { referenceIssuedBy: input.referenceIssuedBy } : {}),
         ...(input.employeeChildFlag !== undefined ? { employeeChildFlag: input.employeeChildFlag } : {}),
         lastEditedAt: new Date(),
       },
@@ -125,11 +132,12 @@ export const submitStudentApplication = async (
     );
   }
 
-  // Offline-format checklist (item 18): photo, marksheet and college ID card
-  // are enclosed with the application, so they are required too.
+  // Offline-format checklist (item 18): photo, marksheet, Aadhaar card and
+  // college ID card are enclosed with the application, so all are required.
   const enclosed: { kind: string; label: string }[] = [
     { kind: 'PHOTO', label: 'passport-size photo (JPG)' },
     { kind: 'MARKSHEET', label: 'marksheet of all semesters (PDF)' },
+    { kind: 'AADHAAR_CARD', label: 'copy of latest Aadhaar card (PDF)' },
     { kind: 'COLLEGE_ID_CARD', label: 'college ID card copy (PDF)' },
   ];
   const missingDocs = enclosed.filter(
@@ -147,7 +155,7 @@ export const submitStudentApplication = async (
   if (durationIssue) throw badRequest('DURATION_NOT_PERMITTED', durationIssue);
 
   const now = new Date();
-  const aadhaarRefHash = hashAadhaar(input.aadhaarLast4, deps.env);
+  const aadhaarRefHash = hashAadhaar(input.aadhaarLast4, deps.env, input.aadhaarFirst2);
 
   // One Aadhaar per intake year. Checked up front so a duplicate is a clear
   // conflict, not a unique-constraint 500 (the DB constraint is the backstop).
@@ -206,11 +214,12 @@ export const submitStudentApplication = async (
         phone: input.phone,
         altPhone: input.altPhone ?? null,
         permanentAddress: input.permanentAddress,
-        localAddress: input.localAddress,
+        localAddress: input.localAddress || null,
         collegeName: input.collegeName,
         universityName: input.universityName,
         rollNumber: input.rollNumber,
         collegeAddress: input.collegeAddress,
+        collegePhone: input.collegePhone,
         category: input.category,
       },
     });
@@ -232,6 +241,7 @@ export const submitStudentApplication = async (
         topic: input.topic,
         synopsis: input.synopsis,
         achievements: input.achievements ?? null,
+        referenceIssuedBy: input.referenceIssuedBy ?? null,
         employeeChildFlag: input.employeeChildFlag,
         status: 'SUBMITTED',
         revision: nextRevision,
@@ -256,11 +266,12 @@ export const submitStudentApplication = async (
         phone: input.phone,
         altPhone: input.altPhone,
         permanentAddress: input.permanentAddress,
-        localAddress: input.localAddress,
+        localAddress: input.localAddress || null,
         collegeName: input.collegeName,
         universityName: input.universityName,
         rollNumber: input.rollNumber,
         collegeAddress: input.collegeAddress,
+        collegePhone: input.collegePhone,
         category: input.category,
       },
       academic: {
@@ -271,6 +282,7 @@ export const submitStudentApplication = async (
         yearOfStudy: input.yearOfStudy,
         cgpa: input.cgpa,
         achievements: input.achievements ?? null,
+        referenceIssuedBy: input.referenceIssuedBy ?? null,
       },
       project: {
         durationWeeks: input.durationWeeks,
@@ -396,7 +408,7 @@ export const editSubmittedApplication = async (
     studentUpdates.localAddress = input.localAddress;
     changedFields.push('localAddress');
   }
-  for (const key of ['collegeName', 'universityName', 'rollNumber', 'collegeAddress', 'category'] as const) {
+  for (const key of ['collegeName', 'universityName', 'rollNumber', 'collegeAddress', 'collegePhone', 'category'] as const) {
     const value = input[key];
     if (value !== undefined && value !== application.student[key]) {
       studentUpdates[key] = value;
@@ -451,6 +463,10 @@ export const editSubmittedApplication = async (
   if (input.achievements !== undefined && input.achievements !== application.achievements) {
     appUpdates.achievements = input.achievements;
     changedFields.push('achievements');
+  }
+  if (input.referenceIssuedBy !== undefined && input.referenceIssuedBy !== application.referenceIssuedBy) {
+    appUpdates.referenceIssuedBy = input.referenceIssuedBy;
+    changedFields.push('referenceIssuedBy');
   }
   if (input.employeeChildFlag !== undefined && input.employeeChildFlag !== application.employeeChildFlag) {
     appUpdates.employeeChildFlag = input.employeeChildFlag;
@@ -719,7 +735,7 @@ export const uploadStudentDocument = async (
     const file = await tx.fileObject.create({
       data: {
         storageKey,
-        mime: input.mime,
+        mime: expectsJpeg ? 'image/jpeg' : sniffedPdf ? 'application/pdf' : input.mime,
         // Trust the bytes, not the declared size: they are the same thing the
         // hash and the storage key were computed from.
         size: stored.size,
@@ -920,6 +936,7 @@ export const loadDetailedStudentApplication = async (
       universityName: row.student.universityName,
       rollNumber: row.student.rollNumber,
       collegeAddress: row.student.collegeAddress,
+      collegePhone: row.student.collegePhone,
       category: row.student.category,
       aadhaarFirst2: row.student.aadhaarFirst2,
       aadhaarLast4: row.student.aadhaarLast4,
@@ -933,6 +950,7 @@ export const loadDetailedStudentApplication = async (
       yearOfStudy: row.yearOfStudy,
       cgpa: row.cgpa ? Number(row.cgpa) : null,
       achievements: row.achievements,
+      referenceIssuedBy: row.referenceIssuedBy,
     },
     project: {
       durationWeeks: row.durationWeeks,
@@ -978,4 +996,87 @@ export const loadDetailedStudentApplication = async (
       : null,
     permissions: permissionsForRole('STUDENT'),
   };
+};
+
+/** Build the Page 7 Application PDF for both student review and staff printouts. */
+export const buildApplicationSummaryPdf = async (
+  deps: { prisma: PrismaClient; env: Env },
+  applicationId: string,
+): Promise<{ applicationNo: string | null; pdfBytes: Uint8Array }> => {
+  const app = await deps.prisma.application.findUnique({
+    where: { id: applicationId },
+    include: {
+      student: true,
+      lab: true,
+      sponsor: true,
+      documents: { where: { deletedAt: null }, orderBy: { uploadedAt: 'desc' } },
+    },
+  });
+  if (!app) throw notFound('NOT_FOUND', 'Application not found');
+
+  let photoBytes: Uint8Array | null = null;
+  const photoDoc = app.documents.find((d) => d.kind === 'PHOTO');
+  if (photoDoc) {
+    const file = await deps.prisma.fileObject.findFirst({ where: { id: photoDoc.fileId, deletedAt: null } });
+    if (file) {
+      try {
+        photoBytes = await readStoredFile(deps.env, file.storageKey);
+      } catch {
+        photoBytes = null;
+      }
+    }
+  }
+
+  const has = (kind: string) => app.documents.some((d) => d.kind === kind);
+  const pdfBytes = await generateApplicationSummaryPdf({
+    applicationNo: app.applicationNo || 'Draft',
+    intakeYear: app.intakeYear,
+    studentName: app.student.fullName,
+    fatherName: app.student.fatherName,
+    email: app.student.email,
+    phone: app.student.phone,
+    altPhone: app.student.altPhone,
+    gender: app.student.gender,
+    dob: app.student.dob ? app.student.dob.toISOString().slice(0, 10) : '',
+    nationality: app.student.nationality,
+    category: app.student.category,
+    aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
+    permanentAddress: app.student.permanentAddress,
+    localAddress: app.student.localAddress,
+    collegeName: app.student.collegeName || 'Accredited Institution',
+    collegeAddress: app.student.collegeAddress,
+    collegePhone: app.student.collegePhone,
+    universityName: app.student.universityName,
+    rollNumber: app.student.rollNumber,
+    degree: app.degree || '',
+    discipline: app.discipline || '',
+    branchCode: app.branchCode || '',
+    semester: app.semester || '',
+    yearOfStudy: app.yearOfStudy || '',
+    cgpa: app.cgpa ? String(app.cgpa) : '',
+    achievements: app.achievements,
+    referenceIssuedBy: app.referenceIssuedBy,
+    level: app.level,
+    sponsorName: app.sponsor?.fullName ?? 'Employee',
+    labName: app.lab.name,
+    durationWeeks: app.durationWeeks,
+    startDate: app.startDate ? app.startDate.toISOString().slice(0, 10) : null,
+    endDate: app.endDate ? app.endDate.toISOString().slice(0, 10) : null,
+    topic: app.topic,
+    synopsis: app.synopsis,
+    employeeChildFlag: app.employeeChildFlag,
+    status: app.status,
+    submittedAt: app.submittedAt ? app.submittedAt.toISOString() : null,
+    photoBytes,
+    documentsChecklist: {
+      collegeLetter: has('COLLEGE_LETTER'),
+      marksheet: has('MARKSHEET'),
+      aadhaarCard: has('AADHAAR_CARD'),
+      collegeIdCard: has('COLLEGE_ID_CARD'),
+      photo: has('PHOTO'),
+      undertaking: has('UNDERTAKING'),
+    },
+  });
+
+  return { applicationNo: app.applicationNo, pdfBytes };
 };

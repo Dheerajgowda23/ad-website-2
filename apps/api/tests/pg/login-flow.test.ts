@@ -11,7 +11,6 @@ import { createApp } from '../../src/app.js';
 import { pgSessionStore } from '../../src/lib/session.js';
 import { memoryFlagStore } from '../../src/store/flags.js';
 import { hmacHex, generateTotpSecret, generateReferralBody, sha256Hex } from '../../src/lib/crypto.js';
-import { totpAt } from '../../src/lib/totp.js';
 
 /**
  * The login flows against a real PostgreSQL, through the real Express app, as
@@ -365,8 +364,8 @@ describe('public zone: referral redemption and email OTP against Postgres', () =
   });
 });
 
-describe('intranet zone: email OTP then TOTP against Postgres', () => {
-  it('signs a staff member in and records the login', async () => {
+describe('intranet zone: email OTP sign-in against Postgres', () => {
+  it('signs a staff member in with the mailbox code and records the login', async () => {
     const agent = request.agent(internalApp);
 
     const otpResponse = await agent.post('/api/staff/auth/email/request').send({ email: staffEmail });
@@ -377,14 +376,8 @@ describe('intranet zone: email OTP then TOTP against Postgres', () => {
       .send({ challengeId: otpResponse.body.challengeId, code: otpResponse.body.devCode });
 
     expect(otpVerify.status).toBe(200);
-    expect(otpVerify.body.stage).toBe('TOTP_REQUIRED');
-
-    const totpVerify = await agent
-      .post('/api/staff/auth/totp/verify')
-      .send({ pendingId: otpVerify.body.pendingId, code: totpAt(fx.staffTotpSecret) });
-
-    expect(totpVerify.status).toBe(200);
-    expect(totpVerify.body.user.role).toBe('COMMITTEE');
+    expect(otpVerify.body.stage).toBe('AUTHENTICATED');
+    expect(otpVerify.body.user.role).toBe('COMMITTEE');
 
     const me = await agent.get('/api/staff/me');
     expect(me.status).toBe(200);
@@ -402,7 +395,7 @@ describe('intranet zone: email OTP then TOTP against Postgres', () => {
     expect(onPublic.status).toBe(404);
   });
 
-  it('enrols the first authenticator for an account that has none', async () => {
+  it('signs in an account that has no authenticator, with no enrolment asked', async () => {
     const agent = request.agent(internalApp);
 
     const otpResponse = await agent.post('/api/staff/auth/email/request').send({ email: newStaffEmail });
@@ -413,46 +406,30 @@ describe('intranet zone: email OTP then TOTP against Postgres', () => {
       .send({ challengeId: otpResponse.body.challengeId, code: otpResponse.body.devCode });
 
     expect(otpVerify.status).toBe(200);
-    expect(otpVerify.body.stage).toBe('TOTP_ENROLMENT_REQUIRED');
-    expect(otpVerify.body.qrDataUrl.startsWith('data:image/png;base64,')).toBe(true);
-    expect(otpVerify.body.otpauthUri).toContain('otpauth://totp/');
-
-    const enrol = await agent.post('/api/staff/auth/totp/enrol').send({
-      pendingId: otpVerify.body.pendingId,
-      code: otpVerify.body.devTotpCode,
-    });
-
-    expect(enrol.status).toBe(200);
-    expect(enrol.body.enrolled).toBe(true);
-    expect(enrol.body.permissions).toEqual(['trainee:read', 'attendance:write', 'clearance:write']);
+    expect(otpVerify.body.user.role).toBe('GUIDE');
+    expect(otpVerify.body.permissions).toEqual(['trainee:read', 'attendance:write', 'clearance:write']);
 
     const me = await agent.get('/api/staff/me');
     expect(me.status).toBe(200);
     expect(me.body.role).toBe('GUIDE');
 
+    // No authenticator was enrolled or required along the way.
     const user = await owner.user.findUniqueOrThrow({ where: { id: fx.unenrolledStaffId } });
-    expect(user.totpSecret).toBeTruthy();
-    expect(user.totpEnrolledAt).not.toBeNull();
-
-    const audit = await owner.auditLog.findMany({
-      where: { entityId: fx.unenrolledStaffId, action: 'AUTH_TOTP_ENROLLED' },
-    });
-    expect(audit.length).toBeGreaterThan(0);
+    expect(user.totpSecret).toBeNull();
   });
 
-  it('refuses a wrong TOTP code', async () => {
+  it('refuses a wrong mailbox code and creates no session', async () => {
     const agent = request.agent(internalApp);
     const otpResponse = await agent.post('/api/staff/auth/email/request').send({ email: staffEmail });
+    const wrong = otpResponse.body.devCode === '000000' ? '111111' : '000000';
+
     const otpVerify = await agent
       .post('/api/staff/auth/otp/verify')
-      .send({ challengeId: otpResponse.body.challengeId, code: otpResponse.body.devCode });
+      .send({ challengeId: otpResponse.body.challengeId, code: wrong });
 
-    const wrong = totpAt(fx.staffTotpSecret) === '000000' ? '111111' : '000000';
-    const totpVerify = await agent
-      .post('/api/staff/auth/totp/verify')
-      .send({ pendingId: otpVerify.body.pendingId, code: wrong });
+    expect(otpVerify.status).toBe(401);
 
-    expect(totpVerify.status).toBe(401);
-    expect(totpVerify.body.error.code).toBe('TOTP_INVALID');
+    const me = await agent.get('/api/staff/me');
+    expect(me.status).toBe(401);
   });
 });

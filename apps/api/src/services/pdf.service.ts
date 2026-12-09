@@ -9,6 +9,7 @@ export interface RecommendationTemplateData {
   universityName?: string | null;
   rollNumber?: string | null;
   collegeAddress?: string | null;
+  collegePhone?: string | null;
   phone?: string | null;
   email?: string | null;
   permanentAddress?: string | null;
@@ -32,18 +33,30 @@ export interface ApplicationSummaryData {
   applicationNo?: string | null;
   intakeYear?: number | null;
   studentName?: string | null;
+  fatherName?: string | null;
   email?: string | null;
   phone?: string | null;
+  altPhone?: string | null;
   gender?: string | null;
   dob?: string | null;
   nationality?: string | null;
+  category?: string | null;
   aadhaarMasked?: string | null;
+  permanentAddress?: string | null;
+  localAddress?: string | null;
   collegeName?: string | null;
+  collegeAddress?: string | null;
+  collegePhone?: string | null;
+  universityName?: string | null;
+  rollNumber?: string | null;
   degree?: string | null;
   discipline?: string | null;
+  branchCode?: string | null;
   semester?: number | string | null;
   yearOfStudy?: number | string | null;
   cgpa?: string | number | null;
+  achievements?: string | null;
+  referenceIssuedBy?: string | null;
   level?: string | null;
   sponsorName?: string | null;
   labName?: string | null;
@@ -52,8 +65,18 @@ export interface ApplicationSummaryData {
   endDate?: string | null;
   topic?: string | null;
   synopsis?: string | null;
+  employeeChildFlag?: boolean;
   status?: string | null;
   submittedAt?: string | null;
+  photoBytes?: Uint8Array | null;
+  documentsChecklist?: {
+    collegeLetter?: boolean;
+    marksheet?: boolean;
+    aadhaarCard?: boolean;
+    collegeIdCard?: boolean;
+    photo?: boolean;
+    undertaking?: boolean;
+  };
 }
 
 export interface OfferLetterData {
@@ -173,40 +196,62 @@ const drawTable = (
 };
 
 const fmtDateLong = (iso: string | null | undefined): string => {
-  if (!iso) return '______________';
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '______________';
   const [y, m, d] = iso.split('-').map(Number);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${padNum(d ?? 0)} ${months[(m ?? 1) - 1]} ${y}`;
+  return `${padNum(d ?? 0)} ${months[(m ?? 1) - 1] ?? ''} ${y}`;
 };
 
 const padNum = (n: number): string => String(n).padStart(2, '0');
 
+const formatWithUnit = (raw: number | string | null | undefined, unit: string): string => {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return '';
+  const text = String(raw).trim();
+  return text.toLowerCase().includes(unit.toLowerCase()) ? text : `${text} ${unit}`;
+};
+
 /**
- * College recommendation letter, in ADA's shared format. Printed on college
- * letterhead; the college fills the blank rows (ref no, faculty coordinator,
- * college details) and signs with seal. Student details are pre-filled from
- * the application — the portal only issues this once they are complete.
+ * College recommendation letter, in ADA's shared format (2 pages). Printed on
+ * college letterhead; the college fills the blank rows (ref no, faculty
+ * coordinator, college details) and signs with seal. Student details are
+ * pre-filled from the application — the portal only issues this once complete.
  */
 export async function generateRecommendationLetterTemplatePdf(
   data: RecommendationTemplateData,
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const page = doc.addPage([595.28, 841.89]); // A4
+  let page = doc.addPage([595.28, 841.89]); // A4
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const fontOblique = await doc.embedFont(StandardFonts.HelveticaOblique);
   const ink = rgb(0.1, 0.1, 0.1);
   const L = 50;
   const W = 495;
-  let y = 800;
+  let y = 795;
+
+  const ensure = (need: number) => {
+    if (y < 60 + need) {
+      page = doc.addPage([595.28, 841.89]);
+      y = 795;
+    }
+  };
+
+  const drawTablePaginated = (rows: [string, string][], labelWidth: number) => {
+    for (const [label, value] of rows) {
+      const valueLines = value ? wrapText(value, font, 9, W - labelWidth - 12) : [''];
+      const rowH = Math.max(18, valueLines.length * 12 + 6);
+      ensure(rowH + 4);
+      y = drawTable(page, [[label, value]], L, y, W, labelWidth, font, fontBold);
+    }
+  };
 
   page.drawText('To be Printed on College letter head and signed by principal/HOD /TPO of College/Institute', {
     x: L, y, size: 9.5, font: fontOblique, color: ink,
   });
-  y -= 28;
+  y -= 26;
   page.drawText('Ref No: ________________________', { x: L, y, size: 10, font, color: ink });
   page.drawText('date', { x: 470, y, size: 10, font, color: ink });
-  y -= 30;
+  y -= 26;
 
   for (const line of ['To', 'The Director', 'Aeronautical Development Agency', 'PBNo 1718', 'Vimanapura Post', 'Bangalore -560017']) {
     page.drawText(line, { x: L, y, size: 10, font, color: ink });
@@ -214,17 +259,25 @@ export async function generateRecommendationLetterTemplatePdf(
   }
   y -= 8;
   page.drawText('Subject : Request for internship opportunity', { x: 90, y, size: 10, font: fontBold, color: ink });
-  y -= 24;
-  page.drawText('Respected Sir/Madam', { x: L, y, size: 10, font, color: ink });
   y -= 22;
+  page.drawText('Respected Sir/Madam', { x: L, y, size: 10, font, color: ink });
+  y -= 20;
 
-  const levelText = data.level === 'PG' ? 'Post Graduate M.Tech' : 'Under graduate B.Tech';
-  const semYear = [data.semester ? `${data.semester} semester` : '', data.yearOfStudy ? `${data.yearOfStudy} year` : '']
+  const semYear = [formatWithUnit(data.semester, 'semester'), formatWithUnit(data.yearOfStudy, 'year')]
     .filter(Boolean)
     .join('/');
+  const isUg = data.level === 'UG';
+  const isPg = data.level === 'PG';
+  const levelCourse = isPg
+    ? `Post Graduate ${data.degree || 'M.Tech'}`
+    : isUg
+      ? `Under graduate ${data.degree || 'B.Tech'}`
+      : 'Under graduate B.Tech/Post Graduate MTech';
+  const degreeCourse = isPg || isUg ? (data.degree || (isPg ? 'M.Tech' : 'B.Tech')) : 'B Tech /MTech';
+
   y = drawWrapped(
     page,
-    `We request an internship opportunity for our ${semYear || '________'} ${levelText} Students for internship scheme of Aeronautical development Agency which is part of the B Tech /MTech degree course of the institute.`,
+    `We request an internship opportunity for our ${semYear || '________'} ${levelCourse} Students for internship scheme of Aeronautical development Agency which is part of the ${degreeCourse} degree course of the institute.`,
     L, y, W, font, 10, 14, ink,
   );
   y -= 8;
@@ -242,9 +295,10 @@ export async function generateRecommendationLetterTemplatePdf(
   );
   y -= 14;
 
+  ensure(30);
   page.drawText('Student Details:', { x: L, y, size: 10.5, font: fontBold, color: ink });
   y -= 6;
-  y = drawTable(page, [
+  drawTablePaginated([
     ['Name', data.studentName || ''],
     ['Course', [data.degree, data.discipline].filter(Boolean).join(' - ')],
     ['College and ID Number', [data.collegeName, data.rollNumber].filter(Boolean).join('  |  ')],
@@ -252,52 +306,52 @@ export async function generateRecommendationLetterTemplatePdf(
     ['Permanent Residential Address', data.permanentAddress || ''],
     ['Aadhar No', data.aadhaarMasked || ''],
     ['Email id', data.email || ''],
-  ], L, y, W, 175, font, fontBold);
-  y -= 18;
+  ], 175);
+  y -= 16;
 
+  ensure(30);
   page.drawText('Faculty Coordinator Details', { x: L, y, size: 10.5, font: fontBold, color: ink });
   y -= 6;
-  y = drawTable(page, [
+  drawTablePaginated([
     ['Name of the faculty', ''],
     ['Designation', ''],
     ['Department', ''],
     ['Affiliated to Affiliation ID', ''],
     ['Email id', ''],
-  ], L, y, W, 200, font, fontBold);
-  y -= 14;
+    ['Contact No  land Line and Mobile No', ''],
+    ['Fax No', ''],
+  ], 205);
+  y -= 16;
 
+  ensure(30);
   page.drawText('College Details', { x: L, y, size: 10.5, font: fontBold, color: ink });
   y -= 6;
-  y = drawTable(page, [
+  drawTablePaginated([
     ['College Name', data.collegeName || ''],
     ['Principal Name', ''],
     ['University affiliated to and affiliation No', data.universityName || ''],
     ['AICTE Permanent Code', ''],
     ['DTE Code', ''],
     ['Email id', ''],
-    ['Contact No  land line and Mobile No', ''],
+    ['Contact No  land line and Mobile No', data.collegePhone || ''],
     ['Fax No', ''],
-  ], L, y, W, 245, font, fontBold);
+  ], 245);
   y -= 16;
 
-  y = drawWrapped(
-    page,
-    'The college has no objection if he/she joins internship at your organization and is physically present in the establishment. The college will relieve the student to undergo the internship at your establishment.',
-    L, y, W, font, 9.5, 13, ink,
-  );
+  const closing1 = 'The college has no objection if he/she joins internship at your organization and is physically present in the establishment. The college will relieve the student to undergo the internship at your establishment.';
+  const closing2 = 'It is also hereby assured that student will complete full tenure of his/her internship in your organization.';
+  const closing3 = "We believe that this internship will be an excellent opportunity for our student to enhance his/her technical skills. Kindly consider this request and grant the necessary permission. We assure you our student's commitment to learning and adherence to all institutional norms.";
+
+  ensure(wrapText(closing1, font, 9.5, W).length * 13 + 12);
+  y = drawWrapped(page, closing1, L, y, W, font, 9.5, 13, ink);
   y -= 8;
-  y = drawWrapped(
-    page,
-    'It is also hereby assured that student will complete full tenure of his/her internship in your organization.',
-    L, y, W, font, 9.5, 13, ink,
-  );
+  ensure(wrapText(closing2, font, 9.5, W).length * 13 + 12);
+  y = drawWrapped(page, closing2, L, y, W, font, 9.5, 13, ink);
   y -= 8;
-  y = drawWrapped(
-    page,
-    "We believe that this internship will be an excellent opportunity for our student to enhance his/her technical skills. Kindly consider this request and grant the necessary permission. We assure you our student's commitment to learning and adherence to all institutional norms.",
-    L, y, W, font, 9.5, 13, ink,
-  );
-  y -= 16;
+  ensure(wrapText(closing3, font, 9.5, W).length * 13 + 12);
+  y = drawWrapped(page, closing3, L, y, W, font, 9.5, 13, ink);
+  y -= 18;
+  ensure(86);
   page.drawText('Thanks, and Regards', { x: L, y, size: 10, font, color: ink });
   y -= 34;
   page.drawText('HOD/Principal', { x: L, y, size: 10, font, color: ink });
@@ -322,12 +376,22 @@ export async function generateUndertakingPdf(data: RecommendationTemplateData): 
   const L = 55;
   const W = 485;
   let page = doc.addPage([595.28, 841.89]);
+  let pageNo = 1;
   let y = 790;
 
   const ensure = (need: number) => {
     if (y < 70 + need) {
       page = doc.addPage([595.28, 841.89]);
-      y = 790;
+      pageNo += 1;
+      const pgLabel = `-${pageNo}-`;
+      page.drawText(pgLabel, {
+        x: (595.28 - font.widthOfTextAtSize(pgLabel, 10)) / 2,
+        y: 814,
+        size: 10,
+        font,
+        color: ink,
+      });
+      y = 782;
     }
   };
   const para = (text: string, indent = 0) => {
@@ -339,7 +403,14 @@ export async function generateUndertakingPdf(data: RecommendationTemplateData): 
 
   const title = 'UNDERTAKING BY STUDENTS ON BEING PERMITTED TO DO PROJECT WORK AT ADA';
   const titleW = fontBold.widthOfTextAtSize(title, 11.5);
-  page.drawText(title, { x: (595.28 - titleW) / 2, y, size: 11.5, font: fontBold, color: ink });
+  const titleX = (595.28 - titleW) / 2;
+  page.drawText(title, { x: titleX, y, size: 11.5, font: fontBold, color: ink });
+  page.drawLine({
+    start: { x: titleX, y: y - 2 },
+    end: { x: titleX + titleW, y: y - 2 },
+    thickness: 0.8,
+    color: ink,
+  });
   y -= 28;
 
   para('1.    Reference is made to letter No...................................................... dated....................');
@@ -371,30 +442,31 @@ export async function generateUndertakingPdf(data: RecommendationTemplateData): 
   }
 
   y -= 14;
-  ensure(150);
-  const sigField = (label: string, value: string) => {
+  ensure(170);
+  const sigField = (label: string, value: string, dotCount = 55) => {
     page.drawText(`${label}:`, { x: L, y, size: 10, font, color: ink });
     const labelW = font.widthOfTextAtSize(`${label}:`, 10);
-    page.drawText(value, { x: L + labelW + 4, y, size: 10, font, color: ink });
-    const dots = '.'.repeat(60);
-    page.drawText(dots, { x: L + labelW + 8 + font.widthOfTextAtSize(value, 10), y, size: 10, font, color: ink });
+    const trimmed = value.slice(0, 48);
+    if (trimmed) page.drawText(trimmed, { x: L + labelW + 4, y, size: 10, font, color: ink });
+    const dotsStart = L + labelW + (trimmed ? 8 + font.widthOfTextAtSize(trimmed, 10) : 4);
+    const availDots = Math.max(8, Math.floor((540 - dotsStart) / font.widthOfTextAtSize('.', 10)));
+    page.drawText('.'.repeat(Math.min(dotCount, availDots)), { x: dotsStart, y, size: 10, font, color: ink });
     y -= 20;
   };
   sigField('Signature  of Student', '');
   sigField('Name of the  Student', data.studentName || '');
   sigField('University Student Registration No', data.rollNumber || '');
-  sigField('Name of the college & Place', data.collegeName || '');
-  page.drawText(`Semester Completed .......... ${data.semester ?? ''}`, { x: L, y, size: 10, font, color: ink });
-  y -= 20;
+  sigField('Name of the college & Place', [data.collegeName, data.collegeAddress].filter(Boolean).join(', '));
+  sigField('Semester Completed', data.semester ? String(data.semester) : '', 24);
   sigField('Subject/Branch', data.discipline || '');
-  page.drawText('Date:..........................', { x: L, y, size: 10, font, color: ink });
-  y -= 36;
+  sigField('Date', '', 30);
+  y -= 20;
 
   const counter = 'COUNTERSIGNED BY PRINCIPAL/HOD WITH SEAL';
   const counterW = fontBold.widthOfTextAtSize(counter, 11);
   ensure(60);
   page.drawText(counter, { x: (595.28 - counterW) / 2, y, size: 11, font: fontBold, color: ink });
-  y -= 40;
+  y -= 36;
   page.drawText('Date:', { x: L, y, size: 10, font, color: ink });
 
   return doc.save();
@@ -429,7 +501,7 @@ export async function generateCoveringLetterPdf(data: RecommendationTemplateData
   page.drawText('Respected Sir/Madam', { x: L, y, size: 11, font, color: ink });
   y -= 26;
 
-  const yearText = data.yearOfStudy ? `${data.yearOfStudy} year` : 'final year';
+  const yearText = formatWithUnit(data.yearOfStudy, 'year') || 'final year';
   const body = `My name is ${data.studentName || '______________'} and I am a ${yearText} ${data.degree || 'B.E.'} Student in ${data.discipline || '______________'} at ${data.collegeName || '______________'}, ${data.universityName || '______________'}, currently maintaining a CGPA of ${data.cgpa ?? '____'}. I am writing to express my strong interest in pursuing an internship at ADA in the area of ${data.topic || '______________'}.`;
   y = drawWrapped(page, body, L, y, W, font, 11, 15, ink);
   y -= 30;
@@ -441,141 +513,216 @@ export async function generateCoveringLetterPdf(data: RecommendationTemplateData
   const dateStr = `${padNum(today.getDate())}/${padNum(today.getMonth() + 1)}/${today.getFullYear()}`;
   page.drawText(dateStr, { x: L + font.widthOfTextAtSize('Date', 11) + 6, y, size: 11, font, color: ink });
 
-  const rightX = 420;
+  const rightX = 355;
   let ry = y + 15;
   page.drawText('Your sincerely', { x: rightX, y: ry, size: 11, font, color: ink });
   ry -= 15;
   page.drawText(data.studentName || '______________', { x: rightX, y: ry, size: 11, font, color: ink });
   ry -= 22;
-  page.drawText('Email:', { x: rightX - 30, y: ry, size: 11, font, color: ink });
-  page.drawText(data.email || '', { x: rightX + 6, y: ry, size: 11, font, color: ink });
+  page.drawText('Email:', { x: rightX - 35, y: ry, size: 10.5, font, color: ink });
+  page.drawText((data.email || '').slice(0, 34), { x: rightX + 4, y: ry, size: 10.5, font, color: ink });
   ry -= 15;
-  page.drawText('Mobile', { x: rightX - 30, y: ry, size: 11, font, color: ink });
-  page.drawText(data.phone || '', { x: rightX + 6, y: ry, size: 11, font, color: ink });
+  page.drawText('Mobile', { x: rightX - 35, y: ry, size: 10.5, font, color: ink });
+  page.drawText(data.phone || '', { x: rightX + 4, y: ry, size: 10.5, font, color: ink });
 
   return doc.save();
 }
 
 
 /**
- * Covering Letter / Application Summary PDF.
+ * Application PDF in ADA's shared application format (Page 7: items 1-18,
+ * passport photo box, checklist and declaration) plus Proposed Project page.
  */
 export async function generateApplicationSummaryPdf(
   data: ApplicationSummaryData,
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const page = doc.addPage([595.28, 841.89]);
+  let page = doc.addPage([595.28, 841.89]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
   const fontOblique = await doc.embedFont(StandardFonts.HelveticaOblique);
+  const ink = DARK;
+  const L = 45;
+  const W = 505;
+  const col1W = 36;
+  const col2W = 215;
+  const col3W = W - col1W - col2W;
+  let y = 805;
 
-  let y = 800;
+  const ensure = (need: number) => {
+    if (y < 55 + need) {
+      page = doc.addPage([595.28, 841.89]);
+      y = 800;
+    }
+  };
 
-  // Header
-  page.drawText('AERONAUTICAL DEVELOPMENT AGENCY', { x: 140, y, size: 14, font: fontBold, color: NAVY });
-  y -= 15;
-  page.drawText('Ministry of Defence, Government of India — Bengaluru', { x: 165, y, size: 9.5, font, color: SLATE });
-  y -= 20;
-
-  page.drawRectangle({
-    x: 50,
-    y: y - 26,
-    width: 495,
-    height: 30,
-    color: LIGHT_BG,
-    borderColor: BORDER_COLOR,
-    borderWidth: 1,
-  });
-  page.drawText(`APPLICATION SUMMARY — ${data.applicationNo || 'Draft'}`, {
-    x: 130,
-    y: y - 16,
-    size: 11,
+  page.drawText('Format for Application for ADA Internship/Summer Training Scheme for B.Tech/MTech Students', {
+    x: L,
+    y,
+    size: 10,
     font: fontBold,
     color: NAVY,
   });
-  y -= 45;
+  y -= 14;
+  page.drawText(
+    `Application No: ${data.applicationNo || 'Draft'}   |   Intake: ${data.intakeYear || new Date().getFullYear()}   |   Level: ${data.level || '—'}   |   Status: ${data.status || 'IN_PROGRESS'}`,
+    { x: L, y, size: 8, font, color: SLATE },
+  );
+  y -= 12;
 
-  const drawField = (label: string, val: string | number | null | undefined, xPos: number, curY: number) => {
-    page.drawText(label, { x: xPos, y: curY, size: 8.5, font: fontBold, color: DARK });
-    page.drawText(`: ${val != null ? String(val) : 'N/A'}`, { x: xPos + 105, y: curY, size: 8.5, font, color: DARK });
+  const drawFormRow = (num: string, label: string, value: string, minH = 18) => {
+    const labelLines = wrapText(label, font, 8.5, col2W - 10);
+    const valLines = value ? wrapText(value, font, 8.5, col3W - 10) : ['—'];
+    const rowH = Math.max(minH, Math.max(labelLines.length, valLines.length) * 11 + 6);
+    ensure(rowH + 2);
+    page.drawRectangle({ x: L, y: y - rowH, width: W, height: rowH, borderColor: BORDER_COLOR, borderWidth: 0.7 });
+    page.drawLine({ start: { x: L + col1W, y }, end: { x: L + col1W, y: y - rowH }, thickness: 0.7, color: BORDER_COLOR });
+    page.drawLine({ start: { x: L + col1W + col2W, y }, end: { x: L + col1W + col2W, y: y - rowH }, thickness: 0.7, color: BORDER_COLOR });
+    page.drawText(num, { x: L + 6, y: y - 12, size: 8.5, font: fontBold, color: ink });
+    labelLines.forEach((line, i) => page.drawText(line, { x: L + col1W + 5, y: y - 12 - i * 11, size: 8.5, font, color: ink }));
+    valLines.forEach((line, i) => page.drawText(line, { x: L + col1W + col2W + 5, y: y - 12 - i * 11, size: 8.5, font, color: ink }));
+    y -= rowH;
   };
 
-  // Section 1: Referral & Status
-  page.drawText('1. REFERRAL & METADATA', { x: 50, y, size: 9.5, font: fontBold, color: NAVY });
-  y -= 15;
-  drawField('Intake Year', data.intakeYear ? String(data.intakeYear) : '2026', 55, y);
-  drawField('Current Status', data.status, 300, y);
-  y -= 16;
-  drawField('Sponsoring Lab', data.labName, 55, y);
-  drawField('Referred By', data.sponsorName, 300, y);
-  y -= 24;
+  drawFormRow('1.', 'Name of the Applicant', data.studentName || '—');
 
-  // Section 2: Personal Particulars
-  page.drawText('2. CANDIDATE PARTICULARS', { x: 50, y, size: 9.5, font: fontBold, color: NAVY });
-  y -= 15;
-  drawField('Candidate Name', data.studentName, 55, y);
-  drawField('Gender / DOB', `${data.gender || '—'} / ${data.dob || '—'}`, 300, y);
-  y -= 16;
-  drawField('Email Address', data.email, 55, y);
-  drawField('Mobile Phone', data.phone, 300, y);
-  y -= 16;
-  drawField('Nationality', data.nationality, 55, y);
-  drawField('Aadhaar (Masked)', data.aadhaarMasked, 300, y);
-  y -= 24;
-
-  // Section 3: Academic Profile
-  page.drawText('3. ACADEMIC PROFILE', { x: 50, y, size: 9.5, font: fontBold, color: NAVY });
-  y -= 15;
-  drawField('College / Univ', (data.collegeName || 'Accredited Institution').slice(0, 32), 55, y);
-  drawField('Degree / Branch', `${data.degree || ''} - ${data.discipline || ''}`, 300, y);
-  y -= 16;
-  drawField('Semester / Year', `Sem ${data.semester ?? '—'} (Yr ${data.yearOfStudy ?? '—'})`, 55, y);
-  drawField('CGPA / Percentage', data.cgpa, 300, y);
-  y -= 24;
-
-  // Section 4: Training Preferences
-  page.drawText('4. TRAINING PROJECT DETAILS', { x: 50, y, size: 9.5, font: fontBold, color: NAVY });
-  y -= 15;
-  drawField('Training Level', data.level, 55, y);
-  drawField('Duration (Weeks)', `${data.durationWeeks ?? 16} Weeks`, 300, y);
-  y -= 16;
-  drawField('Proposed Period', `${data.startDate || 'TBD'} to ${data.endDate || 'TBD'}`, 55, y);
-  y -= 18;
-  page.drawText('Project Topic / Area:', { x: 55, y, size: 8.5, font: fontBold, color: DARK });
-  y -= 14;
-  page.drawText(data.topic || 'Aeronautical Project Work', { x: 55, y, size: 8.5, font, color: DARK, maxWidth: 480, lineHeight: 12 });
-  y -= 30;
-
-  if (data.synopsis) {
-    page.drawText('Project Synopsis (Applicant Summary):', { x: 55, y, size: 8.5, font: fontBold, color: DARK });
-    y -= 14;
-    page.drawText(data.synopsis.slice(0, 450), { x: 55, y, size: 8, font, color: DARK, maxWidth: 480, lineHeight: 11 });
-    y -= 45;
+  const photoRowH = 68;
+  ensure(photoRowH + 2);
+  page.drawRectangle({ x: L, y: y - photoRowH, width: W, height: photoRowH, borderColor: BORDER_COLOR, borderWidth: 0.7 });
+  page.drawLine({ start: { x: L + col1W, y }, end: { x: L + col1W, y: y - photoRowH }, thickness: 0.7, color: BORDER_COLOR });
+  page.drawLine({ start: { x: L + col1W + col2W, y }, end: { x: L + col1W + col2W, y: y - photoRowH }, thickness: 0.7, color: BORDER_COLOR });
+  page.drawText('1.a', { x: L + 6, y: y - 14, size: 8.5, font: fontBold, color: ink });
+  page.drawText('Passport Size Photo of the Applicant', { x: L + col1W + 5, y: y - 14, size: 8.5, font, color: ink });
+  let embeddedPhoto = false;
+  if (data.photoBytes && data.photoBytes.length > 0) {
+    try {
+      const jpg = await doc.embedJpg(data.photoBytes);
+      const maxW = 54;
+      const maxH = 60;
+      const scale = Math.min(maxW / jpg.width, maxH / jpg.height);
+      page.drawImage(jpg, {
+        x: L + col1W + col2W + 8,
+        y: y - photoRowH + 4,
+        width: jpg.width * scale,
+        height: jpg.height * scale,
+      });
+      embeddedPhoto = true;
+    } catch {
+      embeddedPhoto = false;
+    }
   }
+  if (!embeddedPhoto) {
+    page.drawText(data.documentsChecklist?.photo ? 'Passport photo uploaded (JPG)' : 'Passport photo pending (JPG)', {
+      x: L + col1W + col2W + 8,
+      y: y - 34,
+      size: 8.5,
+      font: fontOblique,
+      color: SLATE,
+    });
+  }
+  y -= photoRowH;
 
-  // Section 5: Student Declaration
-  page.drawText('5. CANDIDATE DECLARATION', { x: 50, y, size: 9.5, font: fontBold, color: NAVY });
-  y -= 15;
-  page.drawText(
-    'I hereby declare that all information furnished in this application is true, complete and correct. I am an Indian citizen. I understand that internship at ADA carries no stipend or employment commitment and 100% attendance is mandatory.',
-    { x: 55, y, size: 8, font: fontOblique, color: DARK, maxWidth: 480, lineHeight: 11 },
+  drawFormRow('2.', 'Date of Birth', data.dob || '—');
+  drawFormRow('3.', 'Father Name', data.fatherName || '—');
+  drawFormRow('4.', 'Aadhar No', data.aadhaarMasked || '—');
+  drawFormRow('5.', 'Gender', [data.gender, data.category ? `Category: ${data.category}` : ''].filter(Boolean).join('  |  ') || '—');
+  drawFormRow('6.', 'Nationality', data.nationality || 'Indian');
+  drawFormRow(
+    '7.',
+    'Name and Address & Contact No. of the College',
+    [data.collegeName, data.collegeAddress, data.collegePhone ? `Ph: ${data.collegePhone}` : ''].filter(Boolean).join('\n') || '—',
   );
-  y -= 40;
+  drawFormRow('8.', 'Discipline', data.discipline || '—');
+  drawFormRow('9.', 'Branch Code', data.branchCode || '—');
+  drawFormRow(
+    '10.',
+    'Degree (UG/PG), Semester & Year',
+    `${data.level || '—'} (${data.degree || '—'})  |  Semester: ${data.semester ?? '—'}  |  Year: ${data.yearOfStudy ?? '—'}`,
+  );
+  drawFormRow(
+    '11.',
+    'Average CGPA (on the scale of 10) / Average % of marks of all semesters completed',
+    data.cgpa !== null && data.cgpa !== undefined && data.cgpa !== '' ? String(data.cgpa) : '—',
+  );
+  drawFormRow('12.', 'Achievements (Awards / Professional Membership)', data.achievements || 'Nil');
+  drawFormRow(
+    '13.',
+    'Referral Letter from Principal / HOD of the college / institute',
+    data.referenceIssuedBy
+      ? `${data.documentsChecklist?.collegeLetter ? 'Enclosed' : 'Pending'} (Issued by: ${data.referenceIssuedBy})`
+      : data.documentsChecklist?.collegeLetter
+        ? 'Enclosed (PDF)'
+        : 'Pending',
+  );
+  drawFormRow('14.', 'Permanent Address', data.permanentAddress || '—');
+  drawFormRow('15.', 'Local Address (if any)', data.localAddress || 'Same as Permanent Address / Nil');
+  drawFormRow('16.', 'Contact No. of Individual / Alternative No.', [data.phone, data.altPhone].filter(Boolean).join(' / ') || '—');
+  drawFormRow('17.', 'Email id of Individual', data.email || '—');
 
-  page.drawText(`Date: ${data.submittedAt ? new Date(data.submittedAt).toLocaleDateString() : new Date().toLocaleDateString()}`, {
-    x: 55,
+  const ck = data.documentsChecklist;
+  const mark = (yes?: boolean) => (yes ? '[Yes]' : '[   ]');
+  const checklistLines = [
+    `${mark(ck?.collegeLetter)} Reference Letter issued by${data.referenceIssuedBy ? `: ${data.referenceIssuedBy}` : ''}`,
+    `${mark(ck?.marksheet)} UG/PG Marksheet reflecting CGPA/% of marks for all previous semesters/years`,
+    `${mark(ck?.aadhaarCard)} Copy of Latest Aadhar Card`,
+    `${mark(ck?.collegeIdCard)} Copy of College Id Card`,
+  ].join('\n');
+  drawFormRow('18.', 'Check List — Enclosed documents', checklistLines);
+
+  y -= 12;
+  ensure(80);
+  y = drawWrapped(
+    page,
+    'The above information is correct as per best of my knowledge and belief. In case, information is found to be incorrect, my candidature may be cancelled.',
+    L,
+    y,
+    W,
+    fontOblique,
+    8.5,
+    12,
+    ink,
+  );
+  y -= 14;
+  page.drawText(`Place: ${data.permanentAddress ? data.permanentAddress.split(',').slice(-1)[0]?.trim() || '________' : '________'}`, {
+    x: L,
     y,
     size: 8.5,
     font,
-    color: SLATE,
+    color: ink,
   });
-  page.drawText(`Candidate Signature: ${data.studentName || 'Student'} (Digitally Verified)`, {
-    x: 290,
+  page.drawText(`Signature of the Applicant: ${data.studentName || 'Student'}`, {
+    x: 310,
     y,
     size: 8.5,
     font: fontBold,
     color: NAVY,
   });
+  y -= 12;
+  page.drawText(`Date: ${data.submittedAt ? new Date(data.submittedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN')}`, {
+    x: L,
+    y,
+    size: 8.5,
+    font,
+    color: ink,
+  });
+
+  // Page 2: Proposed Project & Referral Details
+  page = doc.addPage([595.28, 841.89]);
+  y = 800;
+  page.drawText('AERONAUTICAL DEVELOPMENT AGENCY — PROPOSED PROJECT & REFERRAL SUMMARY', {
+    x: L,
+    y,
+    size: 10.5,
+    font: fontBold,
+    color: NAVY,
+  });
+  y -= 18;
+  drawFormRow('P1.', 'Proposed Project Topic', data.topic || '—');
+  drawFormRow('P2.', 'Duration & Period', `${data.durationWeeks ?? '—'} weeks (${fmtDateLong(data.startDate)} to ${fmtDateLong(data.endDate)})`);
+  drawFormRow('P3.', 'Synopsis (max 150 words)', data.synopsis || '—');
+  drawFormRow('P4.', 'University & Roll / Enrolment No.', [data.universityName, data.rollNumber].filter(Boolean).join(' | ') || '—');
+  drawFormRow('P5.', 'Sponsoring Lab & Referred By', [data.labName, data.sponsorName].filter(Boolean).join(' | ') || '—');
+  drawFormRow('P6.', 'Child of ADA Employee', data.employeeChildFlag ? 'Yes' : 'No');
 
   return doc.save();
 }

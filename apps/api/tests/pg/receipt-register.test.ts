@@ -57,11 +57,10 @@ let receiptNo = '';
 const login = async (email: string, secret: string) => {
   const agent = request.agent(internalApp);
   const otp = await agent.post('/api/staff/auth/email/request').send({ email }).expect(202);
-  const verified = await agent
+  await agent
     .post('/api/staff/auth/otp/verify')
     .send({ challengeId: otp.body.challengeId, code: otp.body.devCode })
     .expect(200);
-  await agent.post('/api/staff/auth/totp/verify').send({ pendingId: verified.body.pendingId, code: totpAt(secret) }).expect(200);
   return agent;
 };
 
@@ -197,7 +196,16 @@ describe('Admin & HR receipt register', () => {
         contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
       })
       .expect(201);
-
+    await student
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'AADHAAR_CARD',
+        fileName: 'aadhaar.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\naadhaar\n%%EOF').toString('base64'),
+      })
+      .expect(201);
 
     const form = {
       fullName: 'Postal Student',
@@ -214,6 +222,7 @@ describe('Admin & HR receipt register', () => {
       universityName: 'Visvesvaraya Technological University',
       rollNumber: `1RV21AE${suffix.slice(0, 3)}`,
       collegeAddress: 'Mysuru Road, Bengaluru 560059',
+      collegePhone: '080-26622130',
       category: 'GENERAL',
       discipline: 'Aeronautical Engineering',
       branchCode: 'AE01',

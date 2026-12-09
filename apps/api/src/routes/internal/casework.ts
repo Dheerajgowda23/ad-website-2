@@ -16,7 +16,6 @@ import {
   securityPassSchema,
   attendanceEntrySchema,
   certificateIssueSchema,
-  maskAadhaar,
   hasPermission,
 } from '@ada/shared';
 import {
@@ -39,10 +38,10 @@ import {
   sweepNoShows,
 } from '../../services/casework.service.js';
 import {
-  generateApplicationSummaryPdf,
   generateOfferLetterPdf,
   generateCertificatePdf,
 } from '../../services/pdf.service.js';
+import { buildApplicationSummaryPdf } from '../../services/application.service.js';
 import {
   notifyCorrectionRequested,
   notifyOfferIssued,
@@ -318,9 +317,10 @@ export const caseworkRouter = (deps: AppDeps): Router => {
           .catch(() => undefined);
 
         res.setHeader('Content-Type', file.mime || 'application/octet-stream');
+        const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
         res.setHeader(
           'Content-Disposition',
-          `attachment; filename="${downloadName(document.kind, file.storageKey.split('/').pop() ?? 'document')}"`,
+          `${disposition}; filename="${downloadName(document.kind, file.storageKey.split('/').pop() ?? 'document')}"`,
         );
         res.setHeader('Cache-Control', 'no-store');
         res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -335,42 +335,12 @@ export const caseworkRouter = (deps: AppDeps): Router => {
   router.get('/applications/:id/summary-pdf', async (req, res, next) => {
     try {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
-      const app = await deps.prisma.application.findUnique({
-        where: { id: String(req.params.id) },
-        include: { student: true, lab: true, sponsor: true },
-      });
-      if (!app) throw badRequest('NOT_FOUND', 'Application not found');
-
-      const pdfBytes = await generateApplicationSummaryPdf({
-        applicationNo: app.applicationNo || 'Draft',
-        intakeYear: app.intakeYear,
-        studentName: app.student.fullName,
-        email: app.student.email,
-        phone: app.student.phone,
-        gender: app.student.gender,
-        dob: app.student.dob ? app.student.dob.toISOString().slice(0, 10) : '',
-        nationality: app.student.nationality,
-        aadhaarMasked: maskAadhaar(app.student.aadhaarLast4, app.student.aadhaarFirst2),
-        collegeName: app.student.collegeName || 'Accredited Institution',
-        degree: app.degree || '',
-        discipline: app.discipline || '',
-        semester: app.semester || 0,
-        yearOfStudy: app.yearOfStudy || 0,
-        cgpa: app.cgpa ? String(app.cgpa) : '',
-        level: app.level,
-        sponsorName: app.sponsor?.fullName ?? 'Employee',
-        labName: app.lab.name,
-        durationWeeks: app.durationWeeks,
-        startDate: app.startDate ? app.startDate.toISOString().slice(0, 10) : null,
-        endDate: app.endDate ? app.endDate.toISOString().slice(0, 10) : null,
-        topic: app.topic,
-        synopsis: app.synopsis,
-        status: app.status,
-        submittedAt: app.submittedAt ? app.submittedAt.toISOString() : null,
-      });
-
+      const { applicationNo, pdfBytes } = await buildApplicationSummaryPdf(
+        { prisma: deps.prisma, env: deps.env },
+        String(req.params.id),
+      );
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="ADA-${app.applicationNo || 'Packet'}.pdf"`);
+      res.setHeader('Content-Disposition', `inline; filename="ADA-${applicationNo || 'Packet'}.pdf"`);
       res.send(Buffer.from(pdfBytes));
     } catch (err) {
       next(err);

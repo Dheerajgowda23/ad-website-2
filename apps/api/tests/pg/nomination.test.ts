@@ -64,11 +64,10 @@ let firstReceiptNo = '';
 const login = async (email: string, secret: string) => {
   const agent = request.agent(internalApp);
   const otp = await agent.post('/api/staff/auth/email/request').send({ email }).expect(202);
-  const verified = await agent
+  await agent
     .post('/api/staff/auth/otp/verify')
     .send({ challengeId: otp.body.challengeId, code: otp.body.devCode })
     .expect(200);
-  await agent.post('/api/staff/auth/totp/verify').send({ pendingId: verified.body.pendingId, code: totpAt(secret) }).expect(200);
   return agent;
 };
 

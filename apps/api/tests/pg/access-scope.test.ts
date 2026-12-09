@@ -42,8 +42,7 @@ const makeUser = async (key: string, role: Role, directorateId: string | null = 
   ids.users.push(user.id);
   const agent = request.agent(app);
   const otp = await agent.post('/api/staff/auth/email/request').send({ email: user.email }).expect(202);
-  const v = await agent.post('/api/staff/auth/otp/verify').send({ challengeId: otp.body.challengeId, code: otp.body.devCode }).expect(200);
-  await agent.post('/api/staff/auth/totp/verify').send({ pendingId: v.body.pendingId, code: totpAt(secret) }).expect(200);
+  await agent.post('/api/staff/auth/otp/verify').send({ challengeId: otp.body.challengeId, code: otp.body.devCode }).expect(200);
   agents[key] = agent;
   return user;
 };

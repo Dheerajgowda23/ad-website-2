@@ -71,8 +71,7 @@ describe('seat limit at the Director decision (PG 25 at any time)', () => {
     made.users.push(user.id);
     director = request.agent(app);
     const otp = await director.post('/api/staff/auth/email/request').send({ email: user.email }).expect(202);
-    const v = await director.post('/api/staff/auth/otp/verify').send({ challengeId: otp.body.challengeId, code: otp.body.devCode }).expect(200);
-    await director.post('/api/staff/auth/totp/verify').send({ pendingId: v.body.pendingId, code: totpAt(secret) }).expect(200);
+    await director.post('/api/staff/auth/otp/verify').send({ challengeId: otp.body.challengeId, code: otp.body.devCode }).expect(200);
   });
 
   afterAll(async () => {

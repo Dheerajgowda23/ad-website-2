@@ -298,7 +298,7 @@ Once a code has opened an application, it stops being a one-shot token: the same
 | API process | `ZONE=public` | `ZONE=internal` |
 | Mounted API | `/api/public/*` only | `/api/staff/*` only |
 | Database role | `portal_public` | `portal_internal` |
-| Login | Referral code + email OTP | ADA email + email OTP + TOTP |
+| Login | Referral code + email OTP | ADA email + email OTP |
 | Session table | `session_public` | `session_staff` |
 
 The staff router is **not registered at all** in the public process. `/api/staff/*` on the public port returns `404`, not `403`. A copied internal cookie on the public host is also a `404`. This is stronger than hiding links: there is no code path that serves a staff route on the public zone.
@@ -412,7 +412,7 @@ There is no separate "season setup" screen yet. What exists:
 - **Intake year** is the calendar year at the time a referral is created (`currentYear` in the referral service). The seed uses 2026.
 - **Directorates and labs** are seeded rows with UG/PG capacity per directorate. The overall ledger uses hard policy limits of **50 UG** and **25 PG**.
 - **Feature flags** are seeded rows: `public_status_check`, `public_certificate_verify`, `staff_config_ui`, `committee_scoring`, `referral_issue`, `open_application_form` (disabled).
-- **Staff accounts** must exist and, for real use, have an authenticator enrolled.
+- **Staff accounts** must exist in the users table (Admin & HR creates them).
 - **Sponsors from other DRDO labs** must be verified by Admin & HR before their codes work.
 
 **Gap:** the `/api/staff/config` endpoint and the `staff_config_ui` flag exist, but the internal dashboard has no Configuration tab. Changing capacity, flags, reason codes, intake year or caps currently means a database change or a new screen. See §41.
@@ -771,7 +771,7 @@ User (staff) ── Sponsor ── ReferralCode ── Application ── Studen
 | Validation | Zod, shared between API and UI |
 | Public UI | React 19 + Vite 6 + Tailwind 4 + React Router 7 + TanStack Query |
 | Internal UI | React 19 + Vite 6 + Tailwind 4 + TanStack Query |
-| Auth | Passwordless: email OTP + TOTP; server sessions in PostgreSQL |
+| Auth | Passwordless: email OTP (mailbox possession); server sessions in PostgreSQL |
 | PDF | `pdf-lib` + `qrcode` |
 | Mail | `nodemailer`; without SMTP, notifications stay queued |
 | Logging | `pino` |
@@ -852,10 +852,7 @@ These are in-process intervals. They are fine for one container; they are not du
 **Staff (internal):**
 
 1. `@ada.gov.in` email.
-2. 6-digit email OTP (10 min, 5 attempts).
-3. TOTP code from an enrolled authenticator.
-4. First sign-in for an account without TOTP enrols it in place: the API returns a QR/secret in a signed pending token and the user proves one code.
-5. A new session ID is minted after the privilege change.
+2. 6-digit email OTP (10 min, 5 attempts) — this alone signs the user in and mints the session. There is no authenticator second factor: staff using this portal have no mobile access, so first sign-in needs no enrolment either.
 
 **Student (public):**
 
@@ -863,7 +860,7 @@ These are in-process intervals. They are fine for one container; they are not du
 2. Email OTP.
 3. Session scoped to one application.
 
-`ALLOW_DEV_OTP=true` returns the OTP/TOTP codes in API responses for demos. **It must be false in production.** Without an SMTP relay, production OTP requests fail with `503 EMAIL_UNAVAILABLE`.
+`ALLOW_DEV_OTP=true` returns the OTP code in API responses for demos. **It must be false in production.** Without an SMTP relay, production OTP requests fail with `503 EMAIL_UNAVAILABLE`.
 
 ## 32. Security and privacy posture
 
@@ -967,17 +964,17 @@ No browser E2E. No CI.
 
 Everything is created by `apps/api/src/seed.ts`, deterministically and re-runnably (upserts). Full reference: `intranet-bundle/docs/TEST-DATA.md`.
 
-**Staff** (internal `:4001`), email → on-screen OTP → TOTP:
+**Staff** (internal `:4001`), email → on-screen OTP (no authenticator step):
 
-| Role | Email | TOTP secret |
+| Role | Email | Authenticator |
 |---|---|---|
-| ADMIN_HR | `admin.hr@ada.gov.in` | `M3XBWA3HB5HLZ5UW3J4PAZUNLKIZHUXE` |
-| DIRECTOR | `director@ada.gov.in` | `77QB77BYP6BRS6OI7PNMQGRUCUUBDG2E` |
-| COMMITTEE | `committee@ada.gov.in` | `YP2RC4YZOXEKK4Y66TZOUMFIZDZJBUBR` |
-| SECURITY | `security@ada.gov.in` | `T5RU4PGFJB7DVUF46Z4CLWPAUEUUXN3R` |
-| GUIDE | `guide@ada.gov.in` | `IU3F24RB5Q4K4GGMFNCBG2DTNBXNVGRY` |
-| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | `U75B224ETPX66BQIH2MQ6XZQCYQDAL5Z` |
-| SPONSOR | `sponsor.lrde@ada.gov.in` | `76NC4WK45CHCNR4SNDY2QJZEESMJSFCJ` |
+| ADMIN_HR | `admin.hr@ada.gov.in` | — |
+| DIRECTOR | `director@ada.gov.in` | — |
+| COMMITTEE | `committee@ada.gov.in` | — |
+| SECURITY | `security@ada.gov.in` | — |
+| GUIDE | `guide@ada.gov.in` | — |
+| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | — |
+| SPONSOR | `sponsor.lrde@ada.gov.in` | — |
 
 **Students** (public `:4000`):
 
@@ -993,7 +990,7 @@ Seeded volume: 20 applications (one per status, all at LRDE), 7 offers, 18 docum
 
 Seed quirks:
 
-- TOTP secrets are derived from the email for development convenience. Real enrolment uses a random secret.
+- There is no authenticator to enrol; the mailbox code is the whole sign-in.
 - Seeded codes do not consume the sponsor's quota.
 - If a demo application number already exists, the seed moves the case to the `90xx` block; always use the number the seed prints.
 - The seed is idempotent but **does not delete** extra rows from manual testing. `down -v` is the only true reset.
@@ -1068,7 +1065,7 @@ Current UI, captured from the running demo stack on 8 Dec 2026. Demo data only.
 | Public zone | Landing, guidelines, FAQ, downloads, status check, certificate verify, redeem, form, offer, documents, PDFs |
 | Internal zone | Login, applications, packet, receipt register, referrals, seats, attendance, audit, staff, sponsors, account |
 | State machine | 20 statuses, service-owned transitions, side exits |
-| Auth | Staff email OTP + TOTP; student referral + email OTP; server sessions |
+| Auth | Staff email OTP; student referral + email OTP; server sessions |
 | Permissions | 8 roles, server-resolved, per-route gates; packet reads, PDFs, downloads and guide/committee actions are actor-scoped (404 outside scope) |
 | Documents | Upload, versioning, encryption, hash, verification field; Security limited to reporting-day kinds |
 | PDFs | Summary, offer, certificate, college recommendation letter |
@@ -1246,7 +1243,7 @@ Exact paths, schemas and permission checks are in `apps/api/src/routes/**` and `
 | **Seat ledger** | The 50 UG / 25 PG capacity view, split reserved vs occupied |
 | **Audit log** | The append-only record of who did what, when, with before/after |
 | **Zone** | Public (internet) or internal (intranet); enforced by process, route and DB role |
-| **DEV OTP** | A demo setting that returns OTP/TOTP codes in API responses; never for production |
+| **DEV OTP** | A demo setting that returns the OTP code in API responses; never for production |
 
 ---
 

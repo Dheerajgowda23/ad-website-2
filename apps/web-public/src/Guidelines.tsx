@@ -89,9 +89,9 @@ export const GuidelinesPage = () => (
         </p>
         <p>The letter must state that the student is a bona fide student of the institute, the exact period (from, to, and number of weeks or months), that the student is an Indian citizen, the student’s conduct, and the topic with a synopsis of no more than 150 words.</p>
         <p>If students recommended by an institute are found irregular or undisciplined, no further students from that institute will be considered.</p>
-        <a className="btn-secondary btn-sm" href="/api/public/info/guidelines/annexure-blank">
-          Recommendation letter format (PDF)
-        </a>
+        <Link className="btn-secondary btn-sm" to="/login">
+          Open application to download pre-filled letter
+        </Link>
       </Section>
 
       <Section title="Conditions of training">

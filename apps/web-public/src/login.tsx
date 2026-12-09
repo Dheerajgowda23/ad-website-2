@@ -173,8 +173,8 @@ export const LoginPage = () => {
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-soft">
               <li>Undergraduate: 12–20 weeks. Postgraduate: 6–12 months.</li>
               <li>Indian citizens only. No stipend is paid.</li>
-              <li>Keep a scan of your signed and sealed college recommendation letter ready.</li>
-              <li>Only the last four digits of your Aadhaar are stored.</li>
+              <li>Keep scans ready: college recommendation letter (PDF), marksheet (PDF), Aadhaar card copy (PDF), college ID card (PDF), and passport photo (JPG).</li>
+              <li>Only the first two and last four digits of your Aadhaar are collected and stored.</li>
             </ul>
           </div>
         </aside>

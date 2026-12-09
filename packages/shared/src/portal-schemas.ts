@@ -81,6 +81,7 @@ export const studentDraftSchema = z.object({
   universityName: z.string().trim().max(150).optional().nullable(),
   rollNumber: z.string().trim().max(40).optional().nullable(),
   collegeAddress: z.string().trim().max(300).optional().nullable(),
+  collegePhone: z.string().trim().max(30).optional().nullable(),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS']).optional().nullable(),
   discipline: z.string().trim().max(100).optional().nullable(),
   branchCode: z.string().trim().max(20).optional().nullable(),
@@ -101,6 +102,7 @@ export const studentDraftSchema = z.object({
     .optional()
     .nullable(),
   achievements: z.string().trim().max(500).optional().nullable(),
+  referenceIssuedBy: z.string().trim().max(150).optional().nullable(),
   employeeChildFlag: z.boolean().default(false).optional(),
 });
 
@@ -117,11 +119,12 @@ export const studentSubmitSchema = z.object({
   phone: z.string().regex(/^[6-9]\d{9}$/, '10-digit valid Indian mobile number is required'),
   altPhone: z.string().regex(/^[6-9]\d{9}$/).optional().nullable(),
   permanentAddress: z.string().trim().min(5, 'Permanent address is required').max(500),
-  localAddress: z.string().trim().min(5, 'Local address is required').max(500),
+  localAddress: z.string().trim().max(500).optional().nullable(),
   collegeName: z.string().trim().min(3, 'College / institution name is required').max(150),
   universityName: z.string().trim().min(3, 'University / board is required').max(150),
   rollNumber: z.string().trim().min(1, 'University roll / enrolment number is required').max(40),
   collegeAddress: z.string().trim().min(5, 'College address with PIN is required').max(300),
+  collegePhone: z.string().trim().min(6, 'College contact number is required').max(30),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS'], {
     errorMap: () => ({ message: 'Category is required' }),
   }),
@@ -143,6 +146,7 @@ export const studentSubmitSchema = z.object({
       message: 'Synopsis must not exceed 150 words (per Annexure-I)',
     }),
   achievements: z.string().trim().max(500).optional().nullable(),
+  referenceIssuedBy: z.string().trim().max(150).optional().nullable(),
   employeeChildFlag: z.boolean().default(false),
   declarationSigned: z.literal(true, {
     errorMap: () => ({ message: 'You must sign the declaration to submit' }),
@@ -171,12 +175,14 @@ export const studentEditSchema = z.object({
     .optional(),
   employeeChildFlag: z.boolean().optional(),
   achievements: z.string().trim().max(500).optional(),
+  referenceIssuedBy: z.string().trim().max(150).optional().nullable(),
   permanentAddress: z.string().trim().min(5).max(500).optional(),
-  localAddress: z.string().trim().min(5).max(500).optional(),
+  localAddress: z.string().trim().max(500).optional().nullable(),
   collegeName: z.string().trim().min(3).max(150).optional(),
   universityName: z.string().trim().min(3).max(150).optional(),
   rollNumber: z.string().trim().min(1).max(40).optional(),
   collegeAddress: z.string().trim().min(5).max(300).optional(),
+  collegePhone: z.string().trim().min(6).max(30).optional(),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS']).optional(),
   phone: z.string().regex(/^[6-9]\d{9}$/).optional(),
   altPhone: z.string().regex(/^[6-9]\d{9}$/).optional().nullable(),
@@ -187,6 +193,7 @@ export const studentEditSchema = z.object({
 export const documentUploadSchema = z.object({
   kind: z.enum([
     'MARKSHEET',
+    'AADHAAR_CARD',
     'COLLEGE_ID_CARD',
     'COLLEGE_LETTER',
     'RECOMMENDATION_LETTER',

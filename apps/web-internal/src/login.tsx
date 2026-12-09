@@ -11,23 +11,6 @@ interface OtpRequestResponse {
   devCode?: string;
 }
 
-interface TotpStageResponse {
-  stage: 'TOTP_REQUIRED';
-  pendingId: string;
-  expiresInSeconds: number;
-  devTotpCode?: string;
-}
-
-interface EnrolmentStageResponse {
-  stage: 'TOTP_ENROLMENT_REQUIRED';
-  pendingId: string;
-  expiresInSeconds: number;
-  secret: string;
-  otpauthUri: string;
-  qrDataUrl: string;
-  devTotpCode?: string;
-}
-
 interface SessionResponse {
   user: { id: string; name: string; email: string; role: Role };
   permissions: string[];
@@ -39,20 +22,20 @@ const errorText = (error: unknown): string =>
 /**
  * One login page for every staff role. There is no role selector: the account
  * decides the role, and the server decides what that role may do.
+ *
+ * Sign-in is the mailbox one-time code only — staff using this portal have no
+ * mobile access, so there is no authenticator step and no first-sign-in
+ * enrolment.
  */
 export const LoginPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [enrolment, setEnrolment] = useState<EnrolmentStageResponse | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState('');
   const [challengeId, setChallengeId] = useState('');
-  const [pendingId, setPendingId] = useState('');
   const [otp, setOtp] = useState('');
-  const [totp, setTotp] = useState('');
   const [devOtp, setDevOtp] = useState<string | null>(null);
-  const [devTotp, setDevTotp] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const requestOtp = useMutation({
@@ -73,32 +56,10 @@ export const LoginPage = () => {
 
   const verifyOtp = useMutation({
     mutationFn: () =>
-      api<TotpStageResponse | EnrolmentStageResponse>('/api/staff/auth/otp/verify', {
+      api<SessionResponse>('/api/staff/auth/otp/verify', {
         method: 'POST',
         body: JSON.stringify({ challengeId, code: otp }),
       }),
-    onSuccess: (data) => {
-      setPendingId(data.pendingId);
-      setDevTotp(data.devTotpCode ?? null);
-      setTotp('');
-      setError(null);
-      if (data.stage === 'TOTP_ENROLMENT_REQUIRED') {
-        // First sign-in on this account: enrol its authenticator now.
-        setEnrolment(data);
-        setStep(4);
-        return;
-      }
-      setStep(3);
-    },
-    onError: (mutationError) => setError(errorText(mutationError)),
-  });
-
-  const completeEnrolment = useMutation({
-    mutationFn: () =>
-      api<SessionResponse>('/api/staff/auth/totp/enrol', {
-        method: 'POST',
-        body: JSON.stringify({ pendingId: enrolment?.pendingId ?? '', code: totp }),
-      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['me'] });
       navigate('/', { replace: true });
@@ -106,23 +67,10 @@ export const LoginPage = () => {
     onError: (mutationError) => setError(errorText(mutationError)),
   });
 
-  const verifyTotp = useMutation({
-    mutationFn: () =>
-      api<SessionResponse>('/api/staff/auth/totp/verify', {
-        method: 'POST',
-        body: JSON.stringify({ pendingId, code: totp }),
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['me'] });
-      navigate('/', { replace: true });
-    },
-    onError: (mutationError) => setError(errorText(mutationError)),
-  });
-
-  const devHint = (label: string, value: string | null, apply: (code: string) => void) =>
+  const devHint = (value: string | null, apply: (code: string) => void) =>
     value ? (
       <div className="mt-4 rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs text-ink">
-        <span className="font-semibold">Development code</span> · {label}{' '}
+        <span className="font-semibold">Development code</span> · mailbox{' '}
         <code className="ml-1 rounded bg-white px-1.5 py-0.5 font-mono text-[13px] font-semibold">{value}</code>
         <button type="button" className="ml-2 underline" onClick={() => apply(value)}>
           use it
@@ -141,8 +89,6 @@ export const LoginPage = () => {
       <p className="mt-1.5 text-sm text-muted">
         {step === 1 && 'Use your ADA email address. We send a one-time code to it.'}
         {step === 2 && 'Enter the six-digit code from your ADA mailbox.'}
-        {step === 3 && 'Enter the code from your enrolled authenticator.'}
-        {step === 4 && 'This account has no authenticator yet. Scan the code below, then enter the six-digit code it shows.'}
       </p>
 
       {step === 1 && (
@@ -203,7 +149,7 @@ export const LoginPage = () => {
             />
           </div>
           <button className="btn btn-block" type="submit" disabled={verifyOtp.isPending || otp.length !== 6}>
-            {verifyOtp.isPending ? 'Checking…' : 'Continue'}
+            {verifyOtp.isPending ? 'Signing in…' : 'Sign in'}
           </button>
           <button
             type="button"
@@ -216,87 +162,7 @@ export const LoginPage = () => {
           >
             Use a different email
           </button>
-          {devHint('mailbox', devOtp, setOtp)}
-        </form>
-      )}
-
-      {step === 3 && (
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            verifyTotp.mutate();
-          }}
-        >
-          <div>
-            <label className="label" htmlFor="totp">
-              Authenticator code
-            </label>
-            <input
-              id="totp"
-              className="field mono text-center text-lg tracking-[0.4em]"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="000000"
-              value={totp}
-              onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
-              required
-            />
-          </div>
-          <button className="btn btn-block" type="submit" disabled={verifyTotp.isPending || totp.length !== 6}>
-            {verifyTotp.isPending ? 'Verifying…' : 'Sign in'}
-          </button>
-          {devHint('authenticator', devTotp, setTotp)}
-        </form>
-      )}
-
-      {step === 4 && enrolment && (
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            completeEnrolment.mutate();
-          }}
-        >
-          <div className="rounded-md border border-slate-200 bg-white p-4 text-center">
-            <img
-              src={enrolment.qrDataUrl}
-              alt="Authenticator enrolment QR code"
-              className="mx-auto h-48 w-48"
-            />
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Scan with Microsoft Authenticator, Google Authenticator or FreeOTP. If the camera
-              cannot be used, add this key by hand:
-            </p>
-            <code className="mono mt-1 block rounded bg-slate-50 px-2 py-1 text-xs break-all text-ink">
-              {enrolment.secret}
-            </code>
-          </div>
-          <div>
-            <label className="label" htmlFor="enrol-code">
-              Code shown by the app
-            </label>
-            <input
-              id="enrol-code"
-              className="field mono text-center text-lg tracking-[0.4em]"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="000000"
-              value={totp}
-              onChange={(event) => setTotp(event.target.value.replace(/\D/g, ''))}
-              required
-            />
-          </div>
-          <button
-            className="btn btn-block"
-            type="submit"
-            disabled={completeEnrolment.isPending || totp.length !== 6}
-          >
-            {completeEnrolment.isPending ? 'Enrolling…' : 'Enrol and sign in'}
-          </button>
-          {devHint('authenticator', devTotp, setTotp)}
+          {devHint(devOtp, setOtp)}
         </form>
       )}
 

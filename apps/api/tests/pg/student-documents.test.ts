@@ -81,6 +81,7 @@ const fullForm = {
   universityName: 'Visvesvaraya Technological University',
   rollNumber: `1RV21AE${suffix.slice(0, 3)}`,
   collegeAddress: 'Mysuru Road, Bengaluru 560059',
+  collegePhone: '080-67178000',
   category: 'GENERAL',
   discipline: 'Aeronautical Engineering',
   branchCode: 'AE01',
@@ -108,11 +109,10 @@ beforeAll(async () => {
 
   const sponsorAgent = request.agent(internalApp);
   const otp = await sponsorAgent.post('/api/staff/auth/email/request').send({ email: sponsor.email }).expect(202);
-  const verified = await sponsorAgent
+  await sponsorAgent
     .post('/api/staff/auth/otp/verify')
     .send({ challengeId: otp.body.challengeId, code: otp.body.devCode })
     .expect(200);
-  await sponsorAgent.post('/api/staff/auth/totp/verify').send({ pendingId: verified.body.pendingId, code: totpAt(sponsorSecret) }).expect(200);
 
   const issued = await sponsorAgent
     .post('/api/staff/referrals')
@@ -199,6 +199,7 @@ describe('Student form: formats, enclosures, templates, Aadhaar', () => {
 
     await upload('PHOTO', 'photo.jpg', 'image/jpeg', jpgBytes).expect(201);
     await upload('COLLEGE_ID_CARD', 'college-id.pdf', 'application/pdf', pdfBytes).expect(201);
+    await upload('AADHAAR_CARD', 'aadhaar.pdf', 'application/pdf', pdfBytes).expect(201);
   });
 
   it('submits once every enclosure is in', async () => {

@@ -99,19 +99,19 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
   router.get('/guidelines/annexure-blank', async (_req, res, next) => {
     try {
       const pdfBytes = await generateRecommendationLetterTemplatePdf({
-        studentName: '[STUDENT NAME]',
-        collegeName: '[COLLEGE / INSTITUTION NAME]',
-        degree: 'BE / B.Tech / ME / M.Tech',
-        discipline: '[BRANCH OF STUDY]',
-        semester: 6,
-        cgpa: '[CGPA / %]',
-        level: 'UG / PG',
+        studentName: '',
+        collegeName: '',
+        degree: '',
+        discipline: '',
+        semester: '',
+        yearOfStudy: '',
+        cgpa: '',
+        level: '',
         labName: 'Aeronautical Development Agency (ADA)',
-        sponsorName: '[SPONSORING OFFICIAL]',
-        durationWeeks: 12,
-        startDate: '[START DATE]',
-        endDate: '[END DATE]',
-        topic: '[PROPOSED PROJECT WORK / TRAINING TOPIC]',
+        durationWeeks: null,
+        startDate: null,
+        endDate: null,
+        topic: '',
       });
 
       res.setHeader('Content-Type', 'application/pdf');

@@ -377,7 +377,7 @@ export const ErrorNote = ({ children }: { children: ReactNode }) =>
     </p>
   ) : null;
 
-export const Dialog = ({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) => {
+export const Dialog = ({ title, onClose, children, footer, wide = false }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) => {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -392,7 +392,7 @@ export const Dialog = ({ title, onClose, children, footer }: { title: string; on
         onClose();
       }}
       aria-labelledby="dialog-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-lg border border-rule bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40"
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-lg border border-rule bg-white p-0 text-ink shadow-xl backdrop:bg-ink/40`}
     >
       <div className="border-b border-rule px-5 py-4">
         <h2 id="dialog-title" className="text-base font-semibold">

@@ -15,18 +15,19 @@ seed and data.
 
 ## 1. Staff logins (internal zone: http://localhost:4001)
 
-Sign-in is three steps: type the email, then the 6-digit mailbox code shown on screen, then the
-6-digit authenticator code shown on screen (the demo runs with `ALLOW_DEV_OTP=true`).
+Sign-in is two steps: type the email, then the 6-digit mailbox code shown on screen. Staff have
+no mobile access on this intranet, so there is no authenticator step (the demo runs with
+`ALLOW_DEV_OTP=true`).
 
-| Role | Email | TOTP secret (base32) | What to test with this login |
+| Role | Email | Authenticator | What to test with this login |
 | --- | --- | --- | --- |
-| ADMIN_HR | `admin.hr@ada.gov.in` | `M3XBWA3HB5HLZ5UW3J4PAZUNLKIZHUXE` | The applications list (all 20 cases), users screen (7 accounts), configuration (6 flags, 50 UG / 25 PG seats), audit log |
-| DIRECTOR | `director@ada.gov.in` | `77QB77BYP6BRS6OI7PNMQGRUCUUBDG2E` | Approve/reject decisions - open `ADA/INT/R/2026/0010` (DIRECTOR_DECISION) |
-| COMMITTEE | `committee@ada.gov.in` | `YP2RC4YZOXEKK4Y66TZOUMFIZDZJBUBR` | Scoring - open `ADA/INT/R/2026/0003` (COMMITTEE_REVIEW, awaits your score) |
-| SECURITY | `security@ada.gov.in` | `T5RU4PGFJB7DVUF46Z4CLWPAUEUUXN3R` | Reporting-day queue: `0012` ACCEPTED, `0013` DOCUMENT_VERIFIED; pass issuing on `0014` |
-| GUIDE | `guide@ada.gov.in` | `IU3F24RB5Q4K4GGMFNCBG2DTNBXNVGRY` | Trainees and attendance - `0015` IN_TRAINING, `0016` COMPLETED |
-| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | `U75B224ETPX66BQIH2MQ6XZQCYQDAL5Z` | Directorate screen, topic approval, capacity |
-| SPONSOR | `sponsor.lrde@ada.gov.in` | `76NC4WK45CHCNR4SNDY2QJZEESMJSFCJ` | Own referral codes in every state (section 4), quota 3 per year |
+| ADMIN_HR | `admin.hr@ada.gov.in` | — | The applications list (all 20 cases), users screen (7 accounts), configuration (6 flags, 50 UG / 25 PG seats), audit log |
+| DIRECTOR | `director@ada.gov.in` | — | Approve/reject decisions - open `ADA/INT/R/2026/0010` (DIRECTOR_DECISION) |
+| COMMITTEE | `committee@ada.gov.in` | — | Scoring - open `ADA/INT/R/2026/0003` (COMMITTEE_REVIEW, awaits your score) |
+| SECURITY | `security@ada.gov.in` | — | Reporting-day queue: `0012` ACCEPTED, `0013` DOCUMENT_VERIFIED; pass issuing on `0014` |
+| GUIDE | `guide@ada.gov.in` | — | Trainees and attendance - `0015` IN_TRAINING, `0016` COMPLETED |
+| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | — | Directorate screen, topic approval, capacity |
+| SPONSOR | `sponsor.lrde@ada.gov.in` | — | Own referral codes in every state (section 4), quota 3 per year |
 
 Secrets are derived from the email address, so they are the same on every install. They can be
 loaded into Google Authenticator / Microsoft Authenticator as a manual entry (time-based, 6 digits).
@@ -161,7 +162,7 @@ docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools 
 ```
 
 Every table above returns to the counts in section 5, and the student login codes work again. The
-TOTP secrets never change because they come from the email address.
+There is no authenticator to enrol; sign-in is the mailbox code only.
 
 `down -v` deletes the database. `down` on its own keeps it.
 

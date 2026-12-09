@@ -85,6 +85,7 @@ enum ApplicationStatus {
 
 enum DocumentKind {
   MARKSHEET
+  AADHAAR_CARD
   COLLEGE_ID_CARD
   COLLEGE_LETTER
   RECOMMENDATION_LETTER
@@ -339,6 +340,7 @@ model Student {
   universityName   String?  @map("university_name")
   rollNumber       String?  @map("roll_number")
   collegeAddress   String?  @map("college_address")
+  collegePhone     String?  @map("college_phone")
   category         String?
   photoFileId      String?  @map("photo_file_id")
   intakeYear       Int      @map("intake_year")
@@ -377,6 +379,7 @@ model Application {
   topic                String?
   synopsis             String?
   achievements         String?
+  referenceIssuedBy    String?           @map("reference_issued_by")
   employeeChildFlag    Boolean           @default(false) @map("employee_child_flag")
   status               ApplicationStatus @default(INVITED)
   revision             Int               @default(0)

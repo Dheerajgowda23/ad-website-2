@@ -58,7 +58,7 @@ ADA portal - verification
 [2] Database has the seeded rows
   PASS  seeded application answers the public status check  (ADA/INT/R/2026/0001 -> SUBMITTED)
   PASS  public guidelines page data loads  (ok)
-[3] Staff sign-in (all three steps) and role gate
+[3] Staff sign-in (email + mailbox code) and role gate
   PASS  ADMIN_HR signs in and becomes an ADMIN_HR session  (Meera Raghavan, 20 permissions)
   PASS  ADMIN_HR can list the seven seeded staff accounts  (7 staff accounts)
   PASS  configuration screen returns the feature flags  (6 flags, 50 UG seats)
@@ -81,7 +81,7 @@ What the checks prove, one by one:
 | both `/api/health` | the two containers are up, each mounting only its own zone |
 | status check | the database has the seeded student/application rows and the public flag is on |
 | guidelines | the public zone serves the policy notice |
-| ADMIN_HR login | the full three-step sign-in works: email OTP, then TOTP, then session |
+| ADMIN_HR login | the two-step sign-in works: email, then mailbox OTP, then session |
 | seven staff rows | the seed created every role |
 | feature flags | the config screen reads from the database |
 | `401` on `/api/staff/me` | the intranet is not readable without a session |
@@ -124,23 +124,19 @@ code, and changes nothing else.
 
 All seven are created by `npm run db:seed`, which `install.ps1` / `install.sh` runs by default.
 **`TEST-DATA.md`** lists every login and every seeded case on one page. Sign
-in at **http://localhost:4001** with email -> the 6-digit mailbox code shown on screen -> the 6-digit
-authenticator code shown on screen (the demo sets `ALLOW_DEV_OTP=true`, so no mail server and no
-phone app are needed).
+in at **http://localhost:4001** with email -> the 6-digit mailbox code shown on screen
+(the demo sets `ALLOW_DEV_OTP=true`, so no mail server and no phone app are needed). Staff sign-in
+has no authenticator step.
 
-The TOTP secrets below are derived from the email address, so they are the **same on every install**.
-You can load them into Google Authenticator / Microsoft Authenticator as a manual entry (time-based,
-6 digits) and sign in without the on-screen hint.
-
-| Role | Email | Employee code | TOTP secret (base32) |
+| Role | Email | Employee code | Authenticator |
 | --- | --- | --- | --- |
-| ADMIN_HR | `admin.hr@ada.gov.in` | ADA-1001 | `M3XBWA3HB5HLZ5UW3J4PAZUNLKIZHUXE` |
-| DIRECTOR | `director@ada.gov.in` | ADA-1002 | `77QB77BYP6BRS6OI7PNMQGRUCUUBDG2E` |
-| COMMITTEE | `committee@ada.gov.in` | ADA-2001 | `YP2RC4YZOXEKK4Y66TZOUMFIZDZJBUBR` |
-| SECURITY | `security@ada.gov.in` | ADA-3001 | `T5RU4PGFJB7DVUF46Z4CLWPAUEUUXN3R` |
-| GUIDE | `guide@ada.gov.in` | ADA-2002 | `IU3F24RB5Q4K4GGMFNCBG2DTNBXNVGRY` |
-| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | ADA-2003 | `U75B224ETPX66BQIH2MQ6XZQCYQDAL5Z` |
-| SPONSOR | `sponsor.lrde@ada.gov.in` | LRDE-4410 | `76NC4WK45CHCNR4SNDY2QJZEESMJSFCJ` |
+| ADMIN_HR | `admin.hr@ada.gov.in` | ADA-1001 | — |
+| DIRECTOR | `director@ada.gov.in` | ADA-1002 | — |
+| COMMITTEE | `committee@ada.gov.in` | ADA-2001 | — |
+| SECURITY | `security@ada.gov.in` | ADA-3001 | — |
+| GUIDE | `guide@ada.gov.in` | ADA-2002 | — |
+| DIRECTORATE_HEAD | `dh.lrde@ada.gov.in` | ADA-2003 | — |
+| SPONSOR | `sponsor.lrde@ada.gov.in` | LRDE-4410 | — |
 
 These accounts exist for a pilot. Before any real use, delete them or change every secret:
 `./scripts/enroll-totp.sh admin.hr@ada.gov.in` re-enrols one account with a fresh random secret, and

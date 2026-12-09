@@ -90,17 +90,9 @@ const loginStaffAgent = async (email: string, secret: string) => {
   const challengeId = otpRes.body.challengeId;
   const devCode = otpRes.body.devCode;
 
-  const verifyOtpRes = await agent
+  await agent
     .post('/api/staff/auth/otp/verify')
     .send({ challengeId, code: devCode })
-    .expect(200);
-
-  const pendingId = verifyOtpRes.body.pendingId;
-  const currentTotp = totpAt(secret);
-
-  await agent
-    .post('/api/staff/auth/totp/verify')
-    .send({ pendingId, code: currentTotp })
     .expect(200);
 
   return agent;
@@ -386,6 +378,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         universityName: 'Visvesvaraya Technological University',
         rollNumber: '1BM21AE045',
         collegeAddress: 'Bull Temple Road, Bengaluru 560019',
+        collegePhone: '080-26622130',
         category: 'GENERAL',
         discipline: 'Aeronautical Engineering',
         branchCode: 'AE01',
@@ -419,6 +412,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         universityName: 'Visvesvaraya Technological University',
         rollNumber: '1BM21AE045',
         collegeAddress: 'Bull Temple Road, Bengaluru 560019',
+        collegePhone: '080-26622130',
         category: 'GENERAL',
         discipline: 'Aeronautical Engineering',
         branchCode: 'AE01',
@@ -483,6 +477,16 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
       })
       .expect(201);
+    await studentAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'AADHAAR_CARD',
+        fileName: 'aadhaar.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\naadhaar\n%%EOF').toString('base64'),
+      })
+      .expect(201);
 
     // Now submit succeeds
     const submitRes = await studentAgent
@@ -502,6 +506,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         universityName: 'Visvesvaraya Technological University',
         rollNumber: '1BM21AE045',
         collegeAddress: 'Bull Temple Road, Bengaluru 560019',
+        collegePhone: '080-26622130',
         category: 'GENERAL',
         discipline: 'Aeronautical Engineering',
         branchCode: 'AE01',
@@ -586,6 +591,16 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         contentBase64: Buffer.from('%PDF-1.4\ncollege id\n%%EOF').toString('base64'),
       })
       .expect(201);
+    await secondAgent
+      .post('/api/public/application/documents')
+      .send({
+        kind: 'AADHAAR_CARD',
+        fileName: 'aadhaar.pdf',
+        mime: 'application/pdf',
+        size: 1024,
+        contentBase64: Buffer.from('%PDF-1.4\naadhaar\n%%EOF').toString('base64'),
+      })
+      .expect(201);
 
 
     const res = await secondAgent
@@ -605,6 +620,7 @@ describe('Full End-to-End Workflow & Milestone Verification', () => {
         universityName: 'Visvesvaraya Technological University',
         rollNumber: '1RV21AE012',
         collegeAddress: 'Mysuru Road, Bengaluru 560059',
+        collegePhone: '080-26622130',
         category: 'OBC',
         discipline: 'Aeronautical Engineering',
         branchCode: 'AE01',
