@@ -325,9 +325,19 @@ const main = async () => {
   const total = failed === 0 ? 'all checks passed' : `${failed} check(s) FAILED`;
   console.log(`\nResult: ${total}`);
   if (failed === 0) {
-    // The browser-facing origins from .env, not the container names used above.
-    console.log(`  Students / other labs : ${process.env.PUBLIC_APP_ORIGIN || PUBLIC_URL}`);
-    console.log(`  ADA staff             : ${process.env.INTERNAL_APP_ORIGIN || INTERNAL_URL}`);
+    // Browser-facing addresses: host name from the origin in .env, port from the
+    // host port .env publishes (they differ when the default port was taken).
+    const browserUrl = (origin, hostPort) => {
+      try {
+        const url = new URL(origin);
+        url.port = String(hostPort);
+        return url.toString().replace(/\/$/, '');
+      } catch {
+        return origin;
+      }
+    };
+    console.log(`  Students / other labs : ${browserUrl(process.env.PUBLIC_APP_ORIGIN || PUBLIC_URL, process.env.PUBLIC_HOST_PORT || 4000)}`);
+    console.log(`  ADA staff             : ${browserUrl(process.env.INTERNAL_APP_ORIGIN || INTERNAL_URL, process.env.INTERNAL_HOST_PORT || 4001)}`);
   } else {
     console.log('  Next: docker compose -f docker-compose.intranet.yml logs --tail=60');
     console.log('        docker compose -f docker-compose.intranet.yml ps');
