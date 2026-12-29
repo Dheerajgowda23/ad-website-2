@@ -109,6 +109,19 @@ const COLLEGES = [
 ];
 const FATHERS = ['S. Rao', 'A. Mehta', 'M. Nair', 'V. Reddy', 'P. Das', 'K. Pillai'];
 
+/** College office number, so the pre-filled letters unlock in a demo install. */
+const COLLEGE_PHONES: Record<string, string> = {
+  'BMS College of Engineering': '080-26622130',
+  'College of Engineering, Pune': '020-25507000',
+  'NIT Rourkela': '0661-2462022',
+  'SRM Institute of Science and Technology': '044-27417000',
+  'VIT Vellore': '0416-2202020',
+  'RV College of Engineering': '080-67178000',
+  'M. S. Ramaiah Institute of Technology': '080-23603124',
+  'Indian Institute of Science': '080-22932001',
+};
+const collegePhoneFor = (collegeName: string): string => COLLEGE_PHONES[collegeName] ?? '080-25095000';
+
 /** Fills the boilerplate for the demonstration cases below seq 7. */
 const extraApp = (
   seq: number,
@@ -555,6 +568,7 @@ const main = async (): Promise<void> => {
         universityName: profile.universityName,
         rollNumber: profile.rollNumber,
         collegeAddress: `${profile.collegeName}, Bengaluru, Karnataka 560001`,
+        collegePhone: collegePhoneFor(profile.collegeName),
         category: 'GENERAL',
         intakeYear: INTAKE_YEAR,
       },
@@ -634,6 +648,7 @@ const main = async (): Promise<void> => {
         collegeName: plan.collegeName,
         universityName: plan.universityName,
         rollNumber: plan.rollNumber,
+        collegePhone: collegePhoneFor(plan.collegeName),
         intakeYear: INTAKE_YEAR,
       },
     });
