@@ -288,7 +288,9 @@ export const ApplicationDetailPage = () => {
           path: 'certificate',
           success: 'Certificate issued.',
         }),
-      disabled: attendanceIssue,
+      disabled: attendanceIssue
+        ? `${attendanceIssue} ${can('attendance:write') ? 'Correct the short month with “Record attendance”, then issue the certificate.' : 'Ask the guide to correct the short month in the attendance register, then issue the certificate.'}`
+        : undefined,
     });
   }
 
@@ -648,10 +650,11 @@ const AssignDialog = ({ level, intakeYear, onClose, onSubmit, pending }: DialogP
     queryKey: ['metaDirectorates'],
     queryFn: () => api('/api/staff/casework/meta/directorates'),
   });
-  const guides = useQuery<{ guides: { id: string; name: string; email: string; directorateId: string | null }[] }>({
+  const guides = useQuery<{ guides: { id: string; name: string; email: string; employeeCode: string | null; directorateId: string | null }[] }>({
     queryKey: ['metaGuides'],
     queryFn: () => api('/api/staff/casework/meta/guides'),
   });
+  const directorateName = (id: string | null) => (id ? directorates.data?.directorates.find((d) => d.id === id)?.name ?? 'Unknown directorate' : 'No directorate set');
   const [directorateId, setDirectorateId] = useState('');
   const [guideId, setGuideId] = useState('');
   const [batch, setBatch] = useState(`COMMITTEE-${intakeYear}`);
@@ -676,15 +679,21 @@ const AssignDialog = ({ level, intakeYear, onClose, onSubmit, pending }: DialogP
             ))}
           </select>
         </Field>
-        <Field label="Guide / mentor" htmlFor="guide" hint="Optional now; can be the scientist the Technology/Project Director details later.">
+        <Field label="Guide / mentor" htmlFor="guide" hint="Optional now; can be the scientist the Technology/Project Director details later. Check the name, email and directorate before you choose.">
           <select id="guide" className="field" value={guideId} onChange={(e) => setGuideId(e.target.value)}>
             <option value="">Not assigned yet</option>
             {guideList.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.name} ({g.email})
+                {g.name} · {g.email} · {directorateName(g.directorateId)}
+                {g.employeeCode ? ` · ${g.employeeCode}` : ''}
               </option>
             ))}
           </select>
+          {guideId && (
+            <p className="mt-1 text-xs text-muted">
+              Selected: {(guides.data?.guides ?? []).find((g) => g.id === guideId)?.name ?? ''}. If this account is a test record, ask Admin &amp; HR to deactivate it.
+            </p>
+          )}
         </Field>
         <Field label="Committee batch" htmlFor="batch" hint="Applications in the same batch are reviewed together.">
           <input id="batch" className="field" value={batch} onChange={(e) => setBatch(e.target.value)} required maxLength={60} />

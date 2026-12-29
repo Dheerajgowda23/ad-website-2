@@ -1,5 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import {
+  APPLICATION_STATUSES,
+  LEVELS,
   maskAadhaar,
   SEAT_OCCUPYING_STATUSES,
   SEAT_LIMITS,
@@ -23,6 +25,13 @@ export const listApplicationsForStaff = async (
   /** The caller's visibility (access.service applicationScope). Required: no unscoped listing. */
   scope: Prisma.ApplicationWhereInput,
 ) => {
+  if (filters.status && !(APPLICATION_STATUSES as readonly string[]).includes(filters.status)) {
+    throw badRequest('INVALID_STATUS', 'Unknown application status filter');
+  }
+  if (filters.level && !(LEVELS as readonly string[]).includes(filters.level)) {
+    throw badRequest('INVALID_LEVEL', 'Level must be UG or PG');
+  }
+
   const where: any = { deletedAt: null, AND: [scope] };
 
   if (filters.status) {
@@ -870,6 +879,9 @@ export const enterAttendance = async (
   if (app.status !== 'IN_TRAINING' && app.status !== 'COMPLETED') {
     throw badRequest('NOT_IN_TRAINING', `Attendance can only be recorded during training or before the certificate, current: ${app.status}`);
   }
+  if (input.presentDays > input.totalDays) {
+    throw badRequest('INVALID_ATTENDANCE', 'Present days cannot exceed total days');
+  }
 
   const now = new Date();
 
@@ -996,8 +1008,22 @@ export const issueCertificate = async (
   }
 
   const currentYear = new Date().getFullYear();
-  const count = await deps.prisma.certificate.count();
-  const serialNo = serialNoOverride ?? `ADA/CERT/${currentYear}/${String(count + 1).padStart(4, '0')}`;
+  let serialNo = serialNoOverride;
+  if (serialNo) {
+    const taken = await deps.prisma.certificate.findUnique({ where: { serialNo }, select: { id: true } });
+    if (taken) throw conflict('SERIAL_TAKEN', 'A certificate with that serial number already exists');
+  } else {
+    let next = (await deps.prisma.certificate.count()) + 1;
+    for (;;) {
+      const candidate = `ADA/CERT/${currentYear}/${String(next).padStart(4, '0')}`;
+      const taken = await deps.prisma.certificate.findUnique({ where: { serialNo: candidate }, select: { id: true } });
+      if (!taken) {
+        serialNo = candidate;
+        break;
+      }
+      next += 1;
+    }
+  }
 
   const now = new Date();
 

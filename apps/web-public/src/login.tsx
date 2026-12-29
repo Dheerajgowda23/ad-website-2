@@ -16,7 +16,7 @@ interface ReferralPreview {
 
 const errorText = (error: unknown): string => (error instanceof ApiError ? error.message : 'Something went wrong. Please try again.');
 
-const STEPS = ['Code', 'Email', 'Verify'];
+const STEPS = ['Your code', 'Confirm email'];
 
 /**
  * There is no open registration. A student enters with the code they were
@@ -28,7 +28,7 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('code')?.trim().toUpperCase() ?? '');
   const [referral, setReferral] = useState<ReferralPreview | null>(null);
   const [referralToken, setReferralToken] = useState('');
@@ -60,7 +60,6 @@ export const LoginPage = () => {
       setDevOtp(data.devCode ?? null);
       setOtp('');
       setError(null);
-      setStep(3);
     },
     onError: (e) => setError(errorText(e)),
   });
@@ -105,7 +104,7 @@ export const LoginPage = () => {
             )}
 
             {step === 2 && referral && (
-              <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); requestOtp.mutate(); }}>
+              <div className="space-y-5">
                 <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm">
                   <p className="font-semibold text-emerald-900">Code accepted</p>
                   <p className="mt-1 text-ink-soft">
@@ -114,40 +113,49 @@ export const LoginPage = () => {
                     {referral.sponsorName}
                   </p>
                 </div>
-                <Field label="Your email address" htmlFor="email" hint="We send a six-digit code here. The first email confirmed becomes the only one that can use this code.">
-                  <input id="email" className="field" type="email" autoComplete="email" placeholder="name@college.edu.in" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                </Field>
-                <button className="btn btn-block" type="submit" disabled={requestOtp.isPending}>
-                  {requestOtp.isPending ? 'Sending code…' : 'Send me a code'}
-                </button>
-                <button type="button" className="btn-ghost btn-sm" onClick={() => { setStep(1); setReferral(null); setError(null); }}>
+
+                {!challengeId ? (
+                  <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); requestOtp.mutate(); }}>
+                    <Field label="Your email address" htmlFor="email" hint="We send a six-digit code here. The first email confirmed becomes the only one that can use this code.">
+                      <input id="email" className="field" type="email" autoComplete="email" placeholder="name@college.edu.in" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    </Field>
+                    <button className="btn btn-block" type="submit" disabled={requestOtp.isPending}>
+                      {requestOtp.isPending ? 'Sending code…' : 'Send me a code'}
+                    </button>
+                  </form>
+                ) : (
+                  <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); verifyOtp.mutate(); }}>
+                    <Field label={`Code sent to ${email}`} htmlFor="otp" hint="It is valid for 10 minutes. Check your spam folder if it has not arrived.">
+                      <input id="otp" className="field mono text-center text-xl tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} required autoFocus />
+                    </Field>
+                    <button className="btn btn-block" type="submit" disabled={verifyOtp.isPending || otp.length !== 6}>
+                      {verifyOtp.isPending ? 'Verifying…' : 'Open my application'}
+                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => requestOtp.mutate()} disabled={requestOtp.isPending}>
+                        {requestOtp.isPending ? 'Sending…' : 'Send a new code'}
+                      </button>
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => { setChallengeId(''); setDevOtp(null); setOtp(''); setError(null); }}>
+                        Use a different email
+                      </button>
+                    </div>
+                    {devOtp && (
+                      <div className="flex items-center justify-between rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs">
+                        <span>
+                          Test system only. Code: <strong className="mono">{devOtp}</strong>
+                        </span>
+                        <button type="button" className="btn-ghost btn-sm" onClick={() => setOtp(devOtp)}>
+                          Fill in
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
+
+                <button type="button" className="btn-ghost btn-sm" onClick={() => { setStep(1); setReferral(null); setChallengeId(''); setDevOtp(null); setError(null); }}>
                   Use a different code
                 </button>
-              </form>
-            )}
-
-            {step === 3 && (
-              <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); verifyOtp.mutate(); }}>
-                <Field label={`Code sent to ${email}`} htmlFor="otp" hint="It is valid for 10 minutes. Check your spam folder if it has not arrived.">
-                  <input id="otp" className="field mono text-center text-xl tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} required />
-                </Field>
-                <button className="btn btn-block" type="submit" disabled={verifyOtp.isPending || otp.length !== 6}>
-                  {verifyOtp.isPending ? 'Verifying…' : 'Open my application'}
-                </button>
-                <button type="button" className="btn-ghost btn-sm" onClick={() => requestOtp.mutate()} disabled={requestOtp.isPending}>
-                  Send a new code
-                </button>
-                {devOtp && (
-                  <div className="flex items-center justify-between rounded-md border border-dashed border-amber-400 bg-amber-50 px-3 py-2 text-xs">
-                    <span>
-                      Test system only. Code: <strong className="mono">{devOtp}</strong>
-                    </span>
-                    <button type="button" className="btn-ghost btn-sm" onClick={() => setOtp(devOtp)}>
-                      Fill in
-                    </button>
-                  </div>
-                )}
-              </form>
+              </div>
             )}
 
             {error && (

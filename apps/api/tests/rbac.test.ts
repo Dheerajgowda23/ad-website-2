@@ -94,13 +94,26 @@ describe('role guard', () => {
     // The containers serve their own built SPA, so the browser's Origin is the
     // API host, which is not one of the Vite dev origins in the allowlist.
     const response = await request(internalApp)
-      .put('/api/staff/config/flags/committee_scoring')
+      .put('/api/staff/config/flags/public_status_check')
       .set('Cookie', cookie)
       .set('Host', 'portal.ada.internal:4001')
       .set('Origin', 'http://portal.ada.internal:4001')
-      .send({ zonePublic: false, zoneInternal: true });
+      .send({ zonePublic: true, zoneInternal: true });
 
     expect(response.status).toBe(200);
+  });
+
+  it('refuses to create an unknown feature flag', async () => {
+    const { internalApp, cookie } = await staffSession(adminUser.id, 'ADMIN_HR');
+
+    const response = await request(internalApp)
+      .put('/api/staff/config/flags/not_a_real_flag')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://localhost:5174')
+      .send({ zonePublic: false, zoneInternal: true });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('FLAG_NOT_FOUND');
   });
 
   it('reports the permission set the session actually holds', async () => {

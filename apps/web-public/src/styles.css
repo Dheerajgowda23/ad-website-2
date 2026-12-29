@@ -2,25 +2,21 @@
 
 @theme {
   --color-navy-950: #0b1a2f;
-  --color-navy-900: #0f172a;
-  --color-navy-800: #1e293b;
+  --color-navy-900: #11243f;
+  --color-navy-800: #1d3557;
   --color-navy-700: #334155;
-  --color-aerospace-blue: #1d4ed8;
-  --color-aerospace-blue-hover: #1e40af;
-  --color-aerospace-sky: #0284c7;
-  --color-gold-accent: #b45309;
-  --color-gold-light: #fef3c7;
   --color-ink: #0b1a2f;
-  --color-ink-soft: #3b4a5e;
-  --color-muted: #64748b;
-  --color-rule: #d8dee8;
-  --color-rule-soft: #e8ecf2;
-  --color-ada: #1d4ed8;
-  --color-ada-dark: #1e40af;
-  --color-ada-tint: #eaf0fe;
-  --font-mono: 'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
-  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-serif: 'Cinzel', 'Playfair Display', Georgia, serif;
+  --color-ink-soft: #334155;
+  --color-muted: #5b6878;
+  --color-rule: #d5dce6;
+  --color-rule-soft: #e6ebf2;
+  --color-surface: #f7f8fa;
+  --color-ada: #1543a3;
+  --color-ada-dark: #0f337f;
+  --color-ada-tint: #edf2fc;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SFMono-Regular', ui-monospace, Consolas, Menlo, monospace;
 }
 
 html,
@@ -31,84 +27,75 @@ body,
 
 body {
   margin: 0;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
+.font-display {
+  font-family: var(--font-display);
+}
+
 .serif-heading {
-  font-family: var(--font-serif);
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  letter-spacing: -0.025em;
 }
 
-/* Light, clean blueprint grid */
 .blueprint-bg {
-  background-color: #f8fafc;
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(224, 238, 255, 0.6) 0%, rgba(248, 250, 252, 0.95) 75%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+  background-color: #f7f8fa;
 }
 
-.blueprint-grid-overlay {
-  background-image: 
-    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-  background-size: 36px 36px;
+/* Subtle editorial motion */
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Clean, crisp cards */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+@keyframes scroll-tick {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 0.35;
+  }
 }
 
-.glass-panel-subtle {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+.animate-hero-fade {
+  animation: hero-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Tactical Corner Accent Brackets for buttons and cards */
-.tech-border {
-  position: relative;
+.animate-scroll-tick {
+  animation: scroll-tick 2s ease-in-out infinite;
 }
 
-.tech-border::before {
-  content: '';
-  position: absolute;
-  top: -2px; left: -2px; width: 8px; height: 8px;
-  border-top: 2px solid #1d4ed8;
-  border-left: 2px solid #1d4ed8;
-  pointer-events: none;
-}
-
-.tech-border::after {
-  content: '';
-  position: absolute;
-  bottom: -2px; right: -2px; width: 8px; height: 8px;
-  border-bottom: 2px solid #1d4ed8;
-  border-right: 2px solid #1d4ed8;
-  pointer-events: none;
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-fade,
+  .animate-scroll-tick {
+    animation: none !important;
+  }
 }
 
 /*
- * Forms, buttons, badges and tables for the student pages. Sentence case and
- * readable sizes; the landing page does not use these classes.
+ * Forms, buttons, badges and tables for the student pages.
  */
 @layer components {
   .btn,
   .btn-secondary,
   .btn-danger,
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors;
+    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2.5 text-sm font-semibold transition-colors;
   }
   .btn {
-    @apply bg-ada text-white shadow-sm hover:bg-ada-dark;
+    @apply bg-ada text-white hover:bg-ada-dark;
   }
   .btn-secondary {
     @apply border border-rule bg-white text-ink hover:border-slate-400 hover:bg-slate-50;
@@ -138,7 +125,7 @@ body {
     @apply mt-1 text-xs text-muted;
   }
   .field {
-    @apply w-full rounded-md border border-rule bg-white px-3 py-2.5 text-[15px] text-ink outline-none transition-colors placeholder:text-slate-400;
+    @apply w-full rounded border border-rule bg-white px-3 py-2.5 text-[15px] text-ink outline-none transition-colors placeholder:text-slate-400;
   }
   .field:focus {
     @apply border-ada ring-2 ring-ada/15;
@@ -151,7 +138,7 @@ body {
     @apply border-red-400 ring-2 ring-red-100;
   }
   .card {
-    @apply rounded-lg border border-rule bg-white;
+    @apply rounded border border-rule bg-white;
   }
   .card-pad {
     @apply p-6;
@@ -187,7 +174,6 @@ body {
   .badge-stopped {
     @apply bg-red-50 text-red-700;
   }
-  /* Older pages still use .chip for small tags. */
   .chip {
     @apply inline-flex items-center rounded border border-rule bg-slate-50 px-2 py-0.5 text-xs font-medium text-ink-soft;
   }

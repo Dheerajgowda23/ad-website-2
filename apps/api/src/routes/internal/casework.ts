@@ -41,7 +41,7 @@ import {
   generateOfferLetterPdf,
   generateCertificatePdf,
 } from '../../services/pdf.service.js';
-import { buildApplicationSummaryPdf } from '../../services/application.service.js';
+import { buildApplicationSummaryPdf, issuerDisplayName } from '../../services/application.service.js';
 import {
   notifyCorrectionRequested,
   notifyOfferIssued,
@@ -166,6 +166,7 @@ export const caseworkRouter = (deps: AppDeps): Router => {
           continue;
         }
         try {
+          await assertApplicationInScope(deps.prisma, staff, id);
           if (body.action === 'RETURN') {
             await returnApplicationForCorrection(
               { prisma: deps.prisma },
@@ -353,7 +354,15 @@ export const caseworkRouter = (deps: AppDeps): Router => {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const app = await deps.prisma.application.findUnique({
         where: { id: String(req.params.id) },
-        include: { student: true, directorate: true, offer: true },
+        include: {
+          student: true,
+          directorate: true,
+          offer: true,
+          assignments: {
+            where: { isActive: true },
+            include: { guide: { select: { name: true } } },
+          },
+        },
       });
       if (!app || !app.offer) throw badRequest('NOT_FOUND', 'Offer not found for application');
 
@@ -365,7 +374,7 @@ export const caseworkRouter = (deps: AppDeps): Router => {
         discipline: app.discipline || 'Engineering',
         level: app.level,
         directorateName: app.directorate?.name || 'Aeronautical Development Agency',
-        guideName: 'Designated Project Guide',
+        guideName: app.assignments[0]?.guide?.name || 'Designated Project Guide',
         reportingDate: app.offer.reportingDate ? app.offer.reportingDate.toISOString().slice(0, 10) : 'TBD',
         durationWeeks: app.durationWeeks,
         issuedAt: app.offer.issuedAt.toISOString(),
@@ -385,7 +394,15 @@ export const caseworkRouter = (deps: AppDeps): Router => {
       if (!deps.prisma) throw new ApiError(503, 'DB_UNAVAILABLE', 'Database is not configured for this process');
       const app = await deps.prisma.application.findUnique({
         where: { id: String(req.params.id) },
-        include: { student: true, directorate: true, certificate: true },
+        include: {
+          student: true,
+          directorate: true,
+          certificate: true,
+          assignments: {
+            where: { isActive: true },
+            include: { guide: { select: { name: true } } },
+          },
+        },
       });
       if (!app || !app.certificate) throw badRequest('NOT_FOUND', 'Certificate not found for application');
 
@@ -402,11 +419,11 @@ export const caseworkRouter = (deps: AppDeps): Router => {
         discipline: app.discipline || 'Engineering',
         topic: app.topic,
         directorateName: app.directorate?.name || 'Aeronautical Development Agency',
-        guideName: 'Designated Project Guide',
+        guideName: app.assignments[0]?.guide?.name || 'Designated Project Guide',
         startDate: app.startDate ? app.startDate.toLocaleDateString() : 'Start Date',
         endDate: app.endDate ? app.endDate.toLocaleDateString() : 'End Date',
         issuedAt: app.certificate.issuedAt.toISOString(),
-        issuedBy: app.certificate.issuedBy,
+        issuedBy: await issuerDisplayName(deps.prisma, app.certificate.issuedBy),
         verifyUrl,
       });
 

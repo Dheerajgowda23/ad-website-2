@@ -62,7 +62,10 @@ export const configRouter = (deps: AppDeps): Router => {
     if (!actor) throw new ApiError(401, 'AUTH_REQUIRED', 'Sign in to continue');
 
     const existing = await store.find(key);
-    if (existing?.isHardInternal && body.zonePublic) {
+    if (!existing) {
+      throw new ApiError(404, 'FLAG_NOT_FOUND', `Unknown feature flag: ${key}`);
+    }
+    if (existing.isHardInternal && body.zonePublic) {
       throw new ApiError(409, 'HARD_INTERNAL_FLAG', `${key} can never be enabled on the public zone`);
     }
 

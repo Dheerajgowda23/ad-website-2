@@ -79,7 +79,9 @@ export const verifyStaffOtp = async (
 
   if (!user || !user.isActive) {
     await writeAudit(deps.prisma, {
-      actorRole: 'STUDENT',
+      // Failed staff sign-in is an intranet event; no system role exists, so
+      // attribute it to the owning role with an explicit action name.
+      actorRole: 'ADMIN_HR',
       action: 'AUTH_LOGIN_FAILED',
       entity: 'user',
       entityId: null,

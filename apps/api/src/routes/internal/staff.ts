@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../../types.js';
-import { ApiError } from '../../lib/http.js';
+import { ApiError, badRequest } from '../../lib/http.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { ROLE_LABELS } from '@ada/shared';
 import {
@@ -94,6 +94,9 @@ export const staffUsersRouter = (deps: AppDeps): Router => {
     try {
       const prisma = requireDb();
       const status = req.query.status ? String(req.query.status) : undefined;
+      if (status && !['PENDING', 'VERIFIED', 'REJECTED'].includes(status)) {
+        throw badRequest('INVALID_STATUS', 'Status must be PENDING, VERIFIED or REJECTED');
+      }
       const sponsors = await listSponsors({ prisma }, status ? { status: status as any } : {});
       res.json({ sponsors });
     } catch (err) {

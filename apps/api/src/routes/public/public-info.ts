@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { AppDeps } from '../../types.js';
 import { ApiError, badRequest } from '../../lib/http.js';
-import { getPublicStatusCheck, verifyCertificatePublic } from '../../services/application.service.js';
+import { getPublicStatusCheck, issuerDisplayName, verifyCertificatePublic } from '../../services/application.service.js';
 import { requireFeatureFlag } from '../../middleware/feature-flag.js';
 import { generateCertificatePdf, generateRecommendationLetterTemplatePdf } from '../../services/pdf.service.js';
 
@@ -80,7 +80,7 @@ export const publicInfoRouter = (deps: AppDeps): Router => {
         startDate: result.startDate ? new Date(result.startDate).toLocaleDateString() : 'Start Date',
         endDate: result.endDate ? new Date(result.endDate).toLocaleDateString() : 'End Date',
         issuedAt: new Date(result.issuedAt).toISOString(),
-        issuedBy: certRecord?.issuedBy ?? 'Director (Admin & HR)',
+        issuedBy: await issuerDisplayName(deps.prisma, certRecord?.issuedBy),
         verifyUrl,
       });
 

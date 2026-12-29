@@ -80,6 +80,17 @@ const fullForm = {
   rollNumber: `1RV21AE${suffix.slice(0, 3)}`,
   collegeAddress: 'Mysuru Road, Bengaluru 560059',
   collegePhone: '080-67178000',
+  collegeEmail: 'principal@rvce.edu.in',
+  collegeFax: '080-67178001',
+  principalName: 'Dr. K. N. Subramanya',
+  affiliationNo: 'VTU/AFF/1RV/2019',
+  aicteCode: '1-67890123',
+  dteCode: 'E005',
+  facultyName: 'Dr. H. N. Vidyasagar',
+  facultyDesignation: 'Associate Professor',
+  facultyDepartment: 'Aerospace Engineering',
+  facultyEmail: 'vidyasagar@rvce.edu.in',
+  facultyPhone: '080-67178000',
   category: 'GENERAL',
   discipline: 'Aeronautical Engineering',
   branchCode: 'AE01',
@@ -151,6 +162,18 @@ describe('Student form: formats, enclosures, templates, Aadhaar', () => {
     const res = await student.get('/api/public/application/documents/recommendation-template');
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('TEMPLATE_DETAILS_INCOMPLETE');
+  });
+
+  it('names the college-office fields the letter cannot print without', async () => {
+    await student
+      .put('/api/public/application/draft')
+      .send({ ...fullForm, principalName: null, aicteCode: null, facultyName: null })
+      .expect(200);
+    const res = await student.get('/api/public/application/documents/recommendation-template');
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain('Principal / HOD name');
+    expect(res.body.error.message).toContain('AICTE permanent code');
+    expect(res.body.error.message).toContain('faculty coordinator name');
   });
 
   it('rejects a PDF as the photo and a JPG as the college letter', async () => {

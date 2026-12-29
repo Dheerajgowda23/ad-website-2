@@ -341,6 +341,19 @@ model Student {
   rollNumber       String?  @map("roll_number")
   collegeAddress   String?  @map("college_address")
   collegePhone     String?  @map("college_phone")
+  /// Rows the recommendation letter cannot fill from the form: college office
+  /// details and the faculty coordinator the college names for the internship.
+  collegeEmail     String?  @map("college_email")
+  collegeFax       String?  @map("college_fax")
+  principalName    String?  @map("principal_name")
+  affiliationNo    String?  @map("affiliation_no")
+  aicteCode        String?  @map("aicte_code")
+  dteCode          String?  @map("dte_code")
+  facultyName      String?  @map("faculty_name")
+  facultyDesignation String? @map("faculty_designation")
+  facultyDepartment String? @map("faculty_department")
+  facultyEmail     String?  @map("faculty_email")
+  facultyPhone     String?  @map("faculty_phone")
   category         String?
   photoFileId      String?  @map("photo_file_id")
   intakeYear       Int      @map("intake_year")

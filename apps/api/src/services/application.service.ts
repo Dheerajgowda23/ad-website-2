@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import {
+  canTransition,
   durationProblem,
   formatApplicationNo,
   isEditable,
@@ -69,6 +70,17 @@ export const saveStudentDraft = async (
         ...(input.rollNumber ? { rollNumber: input.rollNumber } : {}),
         ...(input.collegeAddress ? { collegeAddress: input.collegeAddress } : {}),
         ...(input.collegePhone !== undefined ? { collegePhone: input.collegePhone } : {}),
+        ...(input.collegeEmail !== undefined ? { collegeEmail: input.collegeEmail } : {}),
+        ...(input.collegeFax !== undefined ? { collegeFax: input.collegeFax } : {}),
+        ...(input.principalName !== undefined ? { principalName: input.principalName } : {}),
+        ...(input.affiliationNo !== undefined ? { affiliationNo: input.affiliationNo } : {}),
+        ...(input.aicteCode !== undefined ? { aicteCode: input.aicteCode } : {}),
+        ...(input.dteCode !== undefined ? { dteCode: input.dteCode } : {}),
+        ...(input.facultyName !== undefined ? { facultyName: input.facultyName } : {}),
+        ...(input.facultyDesignation !== undefined ? { facultyDesignation: input.facultyDesignation } : {}),
+        ...(input.facultyDepartment !== undefined ? { facultyDepartment: input.facultyDepartment } : {}),
+        ...(input.facultyEmail !== undefined ? { facultyEmail: input.facultyEmail } : {}),
+        ...(input.facultyPhone !== undefined ? { facultyPhone: input.facultyPhone } : {}),
         ...(input.category ? { category: input.category } : {}),
       },
     });
@@ -220,6 +232,17 @@ export const submitStudentApplication = async (
         rollNumber: input.rollNumber,
         collegeAddress: input.collegeAddress,
         collegePhone: input.collegePhone,
+        collegeEmail: input.collegeEmail ?? null,
+        collegeFax: input.collegeFax ?? null,
+        principalName: input.principalName ?? null,
+        affiliationNo: input.affiliationNo ?? null,
+        aicteCode: input.aicteCode ?? null,
+        dteCode: input.dteCode ?? null,
+        facultyName: input.facultyName ?? null,
+        facultyDesignation: input.facultyDesignation ?? null,
+        facultyDepartment: input.facultyDepartment ?? null,
+        facultyEmail: input.facultyEmail ?? null,
+        facultyPhone: input.facultyPhone ?? null,
         category: input.category,
       },
     });
@@ -272,6 +295,17 @@ export const submitStudentApplication = async (
         rollNumber: input.rollNumber,
         collegeAddress: input.collegeAddress,
         collegePhone: input.collegePhone,
+        collegeEmail: input.collegeEmail ?? null,
+        collegeFax: input.collegeFax ?? null,
+        principalName: input.principalName ?? null,
+        affiliationNo: input.affiliationNo ?? null,
+        aicteCode: input.aicteCode ?? null,
+        dteCode: input.dteCode ?? null,
+        facultyName: input.facultyName ?? null,
+        facultyDesignation: input.facultyDesignation ?? null,
+        facultyDepartment: input.facultyDepartment ?? null,
+        facultyEmail: input.facultyEmail ?? null,
+        facultyPhone: input.facultyPhone ?? null,
         category: input.category,
       },
       academic: {
@@ -408,7 +442,25 @@ export const editSubmittedApplication = async (
     studentUpdates.localAddress = input.localAddress;
     changedFields.push('localAddress');
   }
-  for (const key of ['collegeName', 'universityName', 'rollNumber', 'collegeAddress', 'collegePhone', 'category'] as const) {
+  for (const key of [
+    'collegeName',
+    'universityName',
+    'rollNumber',
+    'collegeAddress',
+    'collegePhone',
+    'collegeEmail',
+    'collegeFax',
+    'principalName',
+    'affiliationNo',
+    'aicteCode',
+    'dteCode',
+    'facultyName',
+    'facultyDesignation',
+    'facultyDepartment',
+    'facultyEmail',
+    'facultyPhone',
+    'category',
+  ] as const) {
     const value = input[key];
     if (value !== undefined && value !== application.student[key]) {
       studentUpdates[key] = value;
@@ -444,11 +496,11 @@ export const editSubmittedApplication = async (
     appUpdates.durationWeeks = input.durationWeeks;
     changedFields.push('durationWeeks');
   }
-  if (input.startDate !== undefined) {
+  if (input.startDate !== undefined && input.startDate !== application.startDate?.toISOString().slice(0, 10)) {
     appUpdates.startDate = new Date(input.startDate);
     changedFields.push('startDate');
   }
-  if (input.endDate !== undefined) {
+  if (input.endDate !== undefined && input.endDate !== application.endDate?.toISOString().slice(0, 10)) {
     appUpdates.endDate = new Date(input.endDate);
     changedFields.push('endDate');
   }
@@ -565,7 +617,7 @@ export const withdrawStudentApplication = async (
   });
 
   if (!application) throw notFound('APPLICATION_NOT_FOUND', 'Application not found');
-  if (['WITHDRAWN', 'CANCELLED', 'CERTIFICATE_ISSUED'].includes(application.status)) {
+  if (!canTransition(application.status, 'WITHDRAWN')) {
     throw badRequest('CANNOT_WITHDRAW', `Cannot withdraw application in status ${application.status}`);
   }
 
@@ -691,7 +743,13 @@ export const uploadStudentDocument = async (
   });
 
   if (!application) throw notFound('APPLICATION_NOT_FOUND', 'Application not found');
-  if (isLocked(application.status) && input.kind === 'COLLEGE_LETTER') {
+  const reportingUpload = ['ACCEPTED', 'DOCUMENT_VERIFIED'].includes(application.status);
+  const reportingKinds = ['POLICE_CLEARANCE', 'ID_PROOF', 'UNDERTAKING'];
+  if (reportingUpload) {
+    if (!reportingKinds.includes(input.kind)) {
+      throw forbidden('UPLOAD_LOCKED', 'Only reporting documents can be uploaded at this stage');
+    }
+  } else if (isLocked(application.status)) {
     throw forbidden('UPLOAD_LOCKED', 'Documents cannot be uploaded once screening starts');
   }
 
@@ -804,7 +862,11 @@ export const getPublicStatusCheck = async (
   applicationNo: string,
   dob: string,
 ) => {
-  const dateOfBirth = new Date(dob);
+  const parsedDob = new Date(`${dob}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(parsedDob.getTime()) || parsedDob.toISOString().slice(0, 10) !== dob) {
+    throw badRequest('INVALID_DOB', 'Date of Birth must be a valid date in YYYY-MM-DD format');
+  }
+  const dateOfBirth = parsedDob;
   const application = await deps.prisma.application.findFirst({
     where: {
       applicationNo,
@@ -834,6 +896,33 @@ export const getPublicStatusCheck = async (
     status: application.status,
     submittedAt: application.submittedAt,
   };
+};
+
+/** Seeded rows may store the issuer's user id; live rows store the name. */
+export const issuerDisplayName = async (
+  prisma: PrismaClient,
+  issuedBy: string | null | undefined,
+): Promise<string> => {
+  if (!issuedBy) return 'Director (Admin & HR)';
+  // Live rows already hold the staff name. Only an id (cuid) needs a lookup,
+  // and the public-zone role cannot read the users table.
+  const looksLikeUserId = /^c[a-z0-9]{20,}$/.test(issuedBy);
+  if (!looksLikeUserId) {
+    try {
+      const user = await prisma.user.findUnique({ where: { id: issuedBy }, select: { name: true } });
+      if (user?.name) return user.name;
+    } catch {
+      // Public zone: name is already display-ready.
+    }
+    return issuedBy;
+  }
+  try {
+    const user = await prisma.user.findUnique({ where: { id: issuedBy }, select: { name: true } });
+    if (user?.name) return user.name;
+  } catch {
+    // Public zone cannot resolve legacy seeded ids.
+  }
+  return 'Director (Admin & HR)';
 };
 
 export const verifyCertificatePublic = async (
@@ -937,6 +1026,17 @@ export const loadDetailedStudentApplication = async (
       rollNumber: row.student.rollNumber,
       collegeAddress: row.student.collegeAddress,
       collegePhone: row.student.collegePhone,
+      collegeEmail: row.student.collegeEmail,
+      collegeFax: row.student.collegeFax,
+      principalName: row.student.principalName,
+      affiliationNo: row.student.affiliationNo,
+      aicteCode: row.student.aicteCode,
+      dteCode: row.student.dteCode,
+      facultyName: row.student.facultyName,
+      facultyDesignation: row.student.facultyDesignation,
+      facultyDepartment: row.student.facultyDepartment,
+      facultyEmail: row.student.facultyEmail,
+      facultyPhone: row.student.facultyPhone,
       category: row.student.category,
       aadhaarFirst2: row.student.aadhaarFirst2,
       aadhaarLast4: row.student.aadhaarLast4,

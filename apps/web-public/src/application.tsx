@@ -31,6 +31,17 @@ interface StudentApplication {
     rollNumber: string | null;
     collegeAddress: string | null;
     collegePhone: string | null;
+    collegeEmail: string | null;
+    collegeFax: string | null;
+    principalName: string | null;
+    affiliationNo: string | null;
+    aicteCode: string | null;
+    dteCode: string | null;
+    facultyName: string | null;
+    facultyDesignation: string | null;
+    facultyDepartment: string | null;
+    facultyEmail: string | null;
+    facultyPhone: string | null;
     category: string | null;
     aadhaarFirst2: string | null;
     aadhaarLast4: string | null;
@@ -88,6 +99,8 @@ const DOCS_FOR_REPORTING = [
 type Form = {
   fullName: string; dob: string; fatherName: string; gender: string; nationality: string; aadhaarFirst2: string; aadhaarLast4: string; phone: string; altPhone: string;
   permanentAddress: string; localAddress: string; collegeName: string; universityName: string; rollNumber: string; collegeAddress: string; collegePhone: string; category: string;
+  collegeEmail: string; collegeFax: string; principalName: string; affiliationNo: string; aicteCode: string; dteCode: string;
+  facultyName: string; facultyDesignation: string; facultyDepartment: string; facultyEmail: string; facultyPhone: string;
   discipline: string; branchCode: string; degree: string; semester: string; yearOfStudy: string; cgpa: number | ''; achievements: string; referenceIssuedBy: string;
   durationWeeks: number | ''; startDate: string; endDate: string; topic: string; synopsis: string; employeeChildFlag: boolean; declarationSigned: boolean;
 };
@@ -112,6 +125,17 @@ const formFrom = (app: StudentApplication): Form => {
     rollNumber: app.student.rollNumber ?? '',
     collegeAddress: app.student.collegeAddress ?? '',
     collegePhone: app.student.collegePhone ?? '',
+    collegeEmail: app.student.collegeEmail ?? '',
+    collegeFax: app.student.collegeFax ?? '',
+    principalName: app.student.principalName ?? '',
+    affiliationNo: app.student.affiliationNo ?? '',
+    aicteCode: app.student.aicteCode ?? '',
+    dteCode: app.student.dteCode ?? '',
+    facultyName: app.student.facultyName ?? '',
+    facultyDesignation: app.student.facultyDesignation ?? '',
+    facultyDepartment: app.student.facultyDepartment ?? '',
+    facultyEmail: app.student.facultyEmail ?? '',
+    facultyPhone: app.student.facultyPhone ?? '',
     category: app.student.category ?? '',
     discipline: app.academic.discipline ?? '',
     branchCode: app.academic.branchCode ?? '',
@@ -145,6 +169,17 @@ const draftBody = (f: Form) => ({
   altPhone: f.altPhone || null,
   localAddress: f.localAddress.trim() || null,
   collegePhone: f.collegePhone.trim() || null,
+  collegeEmail: f.collegeEmail.trim() || null,
+  collegeFax: f.collegeFax.trim() || null,
+  principalName: f.principalName.trim() || null,
+  affiliationNo: f.affiliationNo.trim() || null,
+  aicteCode: f.aicteCode.trim() || null,
+  dteCode: f.dteCode.trim() || null,
+  facultyName: f.facultyName.trim() || null,
+  facultyDesignation: f.facultyDesignation.trim() || null,
+  facultyDepartment: f.facultyDepartment.trim() || null,
+  facultyEmail: f.facultyEmail.trim() || null,
+  facultyPhone: f.facultyPhone.trim() || null,
   startDate: f.startDate || null,
   endDate: f.endDate || null,
   cgpa: f.cgpa === '' ? undefined : f.cgpa,
@@ -281,6 +316,17 @@ export const ApplicationPage = () => {
     ['roll number', form.rollNumber],
     ['college contact number', form.collegePhone],
     ['college address', form.collegeAddress],
+    ['in College and course: college email id', form.collegeEmail],
+    ['college fax number', form.collegeFax],
+    ['Principal / HOD name', form.principalName],
+    ['university affiliation number', form.affiliationNo],
+    ['AICTE permanent code', form.aicteCode],
+    ['DTE code', form.dteCode],
+    ['faculty coordinator name', form.facultyName],
+    ['faculty coordinator designation', form.facultyDesignation],
+    ['faculty coordinator department', form.facultyDepartment],
+    ['faculty coordinator email id', form.facultyEmail],
+    ['faculty coordinator contact number', form.facultyPhone],
     ['discipline', form.discipline],
     ['branch code', form.branchCode],
     ['degree', form.degree],
@@ -426,6 +472,7 @@ export const ApplicationPage = () => {
           <p>
             Report to Admin (HR &amp; FMS), ADA, on <strong className="text-ink">{formatDate(app.offer?.reportingDate)}</strong>. If you do not report on that date your registration is cancelled; the date cannot be changed.
           </p>
+          <p>After you accept, this page asks for your police clearance certificate and photo ID. Upload them here before you report.</p>
         </Panel>
       );
       break;
@@ -433,7 +480,20 @@ export const ApplicationPage = () => {
     case 'DOCUMENT_VERIFIED':
     case 'SECURITY_PASS':
       panel = (
-        <Panel tone="good" title={status === 'ACCEPTED' ? 'Offer accepted. Get ready to report' : 'Reporting in progress'} actions={<a className="btn-secondary" href="/api/public/application/documents/offer-letter" target="_blank" rel="noreferrer">Offer letter (PDF)</a>}>
+        <Panel
+          tone="good"
+          title={status === 'ACCEPTED' ? 'Offer accepted. Get ready to report' : 'Reporting in progress'}
+          actions={
+            <>
+              <a className="btn" href="#reporting-documents">
+                Upload reporting documents
+              </a>
+              <a className="btn-secondary" href="/api/public/application/documents/offer-letter" target="_blank" rel="noreferrer">
+                Offer letter (PDF)
+              </a>
+            </>
+          }
+        >
           <p>
             Report on <strong className="text-ink">{formatDate(app.offer?.reportingDate)}</strong>, 9:00 am, and bring:
           </p>
@@ -551,7 +611,7 @@ export const ApplicationPage = () => {
         {error && <ErrorNote>{error}</ErrorNote>}
 
         {['ACCEPTED', 'DOCUMENT_VERIFIED'].includes(status) && (
-          <section className="card card-pad">
+          <section id="reporting-documents" className="card card-pad scroll-mt-24">
             <h2 className="section-title">Reporting documents</h2>
             <p className="mt-1 text-sm text-muted">Upload scans in advance so Security can check them quickly. Bring the originals as well.</p>
             <ul className="mt-2 divide-y divide-rule-soft">{DOCS_FOR_REPORTING.map(docRow)}</ul>
@@ -646,6 +706,51 @@ export const ApplicationPage = () => {
                   </Field>
                   <Field label="College address with PIN" htmlFor="collegeAddress" className="md:col-span-2">
                     <textarea id="collegeAddress" rows={2} className="field" value={form.collegeAddress} onChange={(e) => set('collegeAddress', e.target.value)} maxLength={300} />
+                  </Field>
+                  <div className="md:col-span-2 mt-2 border-t border-rule-soft pt-4">
+                    <h3 className="text-sm font-semibold">College office details</h3>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      Ask your college office for these values. They are printed on the recommendation letter, so the letter is complete before your Principal or HOD signs it.
+                    </p>
+                  </div>
+                  <Field label="College email id" htmlFor="collegeEmail" hint="Official email of the college office.">
+                    <input id="collegeEmail" type="email" className="field" value={form.collegeEmail} onChange={(e) => set('collegeEmail', e.target.value)} maxLength={150} placeholder="office@college.edu.in" />
+                  </Field>
+                  <Field label="College fax number" htmlFor="collegeFax">
+                    <input id="collegeFax" className="field" value={form.collegeFax} onChange={(e) => set('collegeFax', e.target.value)} maxLength={30} placeholder="080-26761235" />
+                  </Field>
+                  <Field label="Principal / Director name" htmlFor="principalName" hint="The person who signs the letter and holds the seal.">
+                    <input id="principalName" className="field" value={form.principalName} onChange={(e) => set('principalName', e.target.value)} maxLength={100} />
+                  </Field>
+                  <Field label="University affiliation number" htmlFor="affiliationNo" hint="The affiliation number the university gave the college.">
+                    <input id="affiliationNo" className="field" value={form.affiliationNo} onChange={(e) => set('affiliationNo', e.target.value)} maxLength={50} />
+                  </Field>
+                  <Field label="AICTE permanent code" htmlFor="aicteCode" hint="From the college AICTE approval letter.">
+                    <input id="aicteCode" className="field mono" value={form.aicteCode} onChange={(e) => set('aicteCode', e.target.value)} maxLength={30} />
+                  </Field>
+                  <Field label="DTE code" htmlFor="dteCode" hint="State Directorate of Technical Education code, if your state uses one.">
+                    <input id="dteCode" className="field mono" value={form.dteCode} onChange={(e) => set('dteCode', e.target.value)} maxLength={30} />
+                  </Field>
+                  <div className="md:col-span-2 mt-2 border-t border-rule-soft pt-4">
+                    <h3 className="text-sm font-semibold">Faculty coordinator</h3>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      The teacher your college names to coordinate this internship. ADA contacts this person for attendance and clearance.
+                    </p>
+                  </div>
+                  <Field label="Faculty coordinator name" htmlFor="facultyName">
+                    <input id="facultyName" className="field" value={form.facultyName} onChange={(e) => set('facultyName', e.target.value)} maxLength={100} />
+                  </Field>
+                  <Field label="Designation" htmlFor="facultyDesignation">
+                    <input id="facultyDesignation" className="field" value={form.facultyDesignation} onChange={(e) => set('facultyDesignation', e.target.value)} maxLength={100} placeholder="Assistant Professor" />
+                  </Field>
+                  <Field label="Department" htmlFor="facultyDepartment">
+                    <input id="facultyDepartment" className="field" value={form.facultyDepartment} onChange={(e) => set('facultyDepartment', e.target.value)} maxLength={100} placeholder="Aeronautical Engineering" />
+                  </Field>
+                  <Field label="Faculty coordinator email id" htmlFor="facultyEmail">
+                    <input id="facultyEmail" type="email" className="field" value={form.facultyEmail} onChange={(e) => set('facultyEmail', e.target.value)} maxLength={150} />
+                  </Field>
+                  <Field label="Faculty coordinator contact number" htmlFor="facultyPhone" className="md:col-span-2">
+                    <input id="facultyPhone" type="tel" className="field" value={form.facultyPhone} onChange={(e) => set('facultyPhone', e.target.value)} maxLength={30} />
                   </Field>
                   <Field label="Degree" htmlFor="degree">
                     <select id="degree" className="field" value={form.degree} onChange={(e) => set('degree', e.target.value)}>

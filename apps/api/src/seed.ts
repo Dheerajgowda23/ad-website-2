@@ -122,6 +122,85 @@ const COLLEGE_PHONES: Record<string, string> = {
 };
 const collegePhoneFor = (collegeName: string): string => COLLEGE_PHONES[collegeName] ?? '080-25095000';
 
+/**
+ * College office and faculty-coordinator values for the demonstration cases.
+ * These are made-up demonstration values, not published college data: on a real
+ * install the student types the values the college office gives, and the form
+ * will not issue the recommendation letter until they are filled.
+ */
+interface CollegeOfficeDemo {
+  principalName: string;
+  affiliationNo: string;
+  aicteCode: string;
+  dteCode: string;
+  collegeEmail: string;
+  collegeFax: string;
+  facultyName: string;
+  facultyDesignation: string;
+  facultyDepartment: string;
+  facultyEmail: string;
+  facultyPhone: string;
+}
+
+const COLLEGE_OFFICE_DEMO: Record<string, CollegeOfficeDemo> = {
+  'BMS College of Engineering': {
+    principalName: 'Dr. R. Krishnamurthy', affiliationNo: 'VTU/AFF/1BM/2019', aicteCode: '1-12345678',
+    dteCode: 'E001', collegeEmail: 'principal@bmsce.ac.in', collegeFax: '080-26621415',
+    facultyName: 'Dr. S. Nagaraja', facultyDesignation: 'Professor', facultyDepartment: 'Electronics & Communication',
+    facultyEmail: 'nagaraja.ec@bmsce.ac.in', facultyPhone: '080-26622130',
+  },
+  'College of Engineering, Pune': {
+    principalName: 'Dr. M. Sarkar', affiliationNo: 'SPPU/AFF/COEP/2018', aicteCode: '1-23456789',
+    dteCode: 'EN1001', collegeEmail: 'director@coep.ac.in', collegeFax: '020-25507002',
+    facultyName: 'Dr. A. Deshpande', facultyDesignation: 'Associate Professor', facultyDepartment: 'Mechanical Engineering',
+    facultyEmail: 'deshpande.me@coep.ac.in', facultyPhone: '020-25507000',
+  },
+  'NIT Rourkela': {
+    principalName: 'Prof. K. Uma Maheshwar Rao', affiliationNo: 'NITR/AFF/CSE/2017', aicteCode: '1-34567890',
+    dteCode: 'NIT001', collegeEmail: 'registrar@nitrkl.ac.in', collegeFax: '0661-2462022',
+    facultyName: 'Dr. B. Majhi', facultyDesignation: 'Professor', facultyDepartment: 'Electrical Engineering',
+    facultyEmail: 'bmajhi@nitrkl.ac.in', facultyPhone: '0661-2462022',
+  },
+  'SRM Institute of Science and Technology': {
+    principalName: 'Dr. C. Muthamizhchelvan', affiliationNo: 'SRM/AFF/IT/2020', aicteCode: '1-45678901',
+    dteCode: 'SRM001', collegeEmail: 'registrar@srmist.edu.in', collegeFax: '044-27417001',
+    facultyName: 'Dr. P. Janakiraman', facultyDesignation: 'Professor', facultyDepartment: 'Information Technology',
+    facultyEmail: 'janakiramanp@srmist.edu.in', facultyPhone: '044-27417000',
+  },
+  'VIT Vellore': {
+    principalName: 'Dr. G. Viswanathan', affiliationNo: 'VIT/AFF/AE/2019', aicteCode: '1-56789012',
+    dteCode: 'VIT001', collegeEmail: 'registrar@vit.ac.in', collegeFax: '0416-2243092',
+    facultyName: 'Dr. R. Sridhar', facultyDesignation: 'Professor', facultyDepartment: 'Aerospace Engineering',
+    facultyEmail: 'sridhar.r@vit.ac.in', facultyPhone: '0416-2202020',
+  },
+  'RV College of Engineering': {
+    principalName: 'Dr. K. N. Subramanya', affiliationNo: 'VTU/AFF/1RV/2019', aicteCode: '1-67890123',
+    dteCode: 'E005', collegeEmail: 'principal@rvce.edu.in', collegeFax: '080-67178001',
+    facultyName: 'Dr. H. N. Vidyasagar', facultyDesignation: 'Associate Professor', facultyDepartment: 'Aerospace Engineering',
+    facultyEmail: 'vidyasagar@rvce.edu.in', facultyPhone: '080-67178000',
+  },
+  'M. S. Ramaiah Institute of Technology': {
+    principalName: 'Dr. N. V. R. Naidu', affiliationNo: 'VTU/AFF/1MS/2020', aicteCode: '1-78901234',
+    dteCode: 'E012', collegeEmail: 'principal@msrit.edu', collegeFax: '080-23603124',
+    facultyName: 'Dr. S. Chandrashekar', facultyDesignation: 'Professor', facultyDepartment: 'Computer Science',
+    facultyEmail: 'chandrashekar.cs@msrit.edu', facultyPhone: '080-23603124',
+  },
+  'Indian Institute of Science': {
+    principalName: 'Prof. G. Rangarajan', affiliationNo: 'IISc/AFF/AE/2021', aicteCode: '1-89012345',
+    dteCode: 'IIS001', collegeEmail: 'registrar@iisc.ac.in', collegeFax: '080-23600683',
+    facultyName: 'Dr. S. Gopalakrishnan', facultyDesignation: 'Professor', facultyDepartment: 'Aerospace Engineering',
+    facultyEmail: 'krishnan@iisc.ac.in', facultyPhone: '080-22932001',
+  },
+};
+
+const collegeOfficeFor = (collegeName: string): CollegeOfficeDemo =>
+  COLLEGE_OFFICE_DEMO[collegeName] ?? {
+    principalName: 'Dr. A. Sharma', affiliationNo: 'AFF/2020/0001', aicteCode: '1-00000000', dteCode: 'E000',
+    collegeEmail: 'office@college.edu.in', collegeFax: '080-25095001',
+    facultyName: 'Dr. V. Rao', facultyDesignation: 'Professor', facultyDepartment: 'Engineering',
+    facultyEmail: 'coordinator@college.edu.in', facultyPhone: collegePhoneFor(collegeName),
+  };
+
 /** Fills the boilerplate for the demonstration cases below seq 7. */
 const extraApp = (
   seq: number,
@@ -473,7 +552,7 @@ const main = async (): Promise<void> => {
     },
   });
 
-  const users: Record<string, { id: string; role: Role; email: string }> = {};
+  const users: Record<string, { id: string; role: Role; email: string; name: string }> = {};
   for (const account of ACCOUNTS) {
     const user = await prisma.user.upsert({
       where: { email: account.email },
@@ -493,7 +572,7 @@ const main = async (): Promise<void> => {
         directorateId: account.directorate ? (directorateIds.get(account.directorate) ?? null) : null,
       },
     });
-    users[account.role] = { id: user.id, role: account.role, email: user.email };
+    users[account.role] = { id: user.id, role: account.role, email: user.email, name: user.name };
   }
 
   const sponsorUser = users.SPONSOR!;
@@ -569,6 +648,7 @@ const main = async (): Promise<void> => {
         rollNumber: profile.rollNumber,
         collegeAddress: `${profile.collegeName}, Bengaluru, Karnataka 560001`,
         collegePhone: collegePhoneFor(profile.collegeName),
+        ...collegeOfficeFor(profile.collegeName),
         category: 'GENERAL',
         intakeYear: INTAKE_YEAR,
       },
@@ -649,6 +729,7 @@ const main = async (): Promise<void> => {
         universityName: plan.universityName,
         rollNumber: plan.rollNumber,
         collegePhone: collegePhoneFor(plan.collegeName),
+        ...collegeOfficeFor(plan.collegeName),
         intakeYear: INTAKE_YEAR,
       },
     });
@@ -832,7 +913,7 @@ const main = async (): Promise<void> => {
         data: {
           applicationId: application.id,
           serialNo: `ADA/CERT/2026/${String(plan.seq).padStart(4, '0')}`,
-          issuedBy: users.ADMIN_HR!.id,
+          issuedBy: users.ADMIN_HR!.name,
         },
       });
     }

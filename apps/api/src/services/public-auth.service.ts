@@ -90,12 +90,16 @@ export const requestStudentOtp = async (
   const token = verifyToken<{ ref: string }>(input.referralToken, deps.env.SESSION_SECRET);
   if (!token || typeof token.ref !== 'string') throw invalidCode();
 
-  const record = await deps.prisma.referralCode.findUnique({ where: { id: token.ref } });
+  const record = await deps.prisma.referralCode.findUnique({
+    where: { id: token.ref },
+    include: { sponsor: true },
+  });
   // A claimed code only ever sends its OTP to the address that claimed it.
   const returning = record !== null && record.boundStudentEmail !== null;
   if (
     !record ||
     record.revokedAt !== null ||
+    record.sponsor.verificationStatus !== 'VERIFIED' ||
     (!returning && record.expiresAt.getTime() < Date.now()) ||
     (returning && record.boundStudentEmail !== input.email.trim().toLowerCase())
   ) {
@@ -152,7 +156,7 @@ export const verifyStudentOtp = async (
       where: { id: codeId },
       include: { sponsor: true, lab: true },
     });
-    if (!record) throw invalidCode();
+    if (!record || record.sponsor.verificationStatus !== 'VERIFIED') throw invalidCode();
 
     // Re-entering with the same verified email resumes the same application.
     if (record.usedByApplicationId) {

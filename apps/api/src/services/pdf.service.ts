@@ -10,6 +10,17 @@ export interface RecommendationTemplateData {
   rollNumber?: string | null;
   collegeAddress?: string | null;
   collegePhone?: string | null;
+  collegeEmail?: string | null;
+  collegeFax?: string | null;
+  principalName?: string | null;
+  affiliationNo?: string | null;
+  aicteCode?: string | null;
+  dteCode?: string | null;
+  facultyName?: string | null;
+  facultyDesignation?: string | null;
+  facultyDepartment?: string | null;
+  facultyEmail?: string | null;
+  facultyPhone?: string | null;
   phone?: string | null;
   email?: string | null;
   permanentAddress?: string | null;
@@ -313,13 +324,13 @@ export async function generateRecommendationLetterTemplatePdf(
   page.drawText('Faculty Coordinator Details', { x: L, y, size: 10.5, font: fontBold, color: ink });
   y -= 6;
   drawTablePaginated([
-    ['Name of the faculty', ''],
-    ['Designation', ''],
-    ['Department', ''],
-    ['Affiliated to Affiliation ID', ''],
-    ['Email id', ''],
-    ['Contact No  land Line and Mobile No', ''],
-    ['Fax No', ''],
+    ['Name of the faculty', data.facultyName || ''],
+    ['Designation', data.facultyDesignation || ''],
+    ['Department', data.facultyDepartment || ''],
+    ['Affiliated to Affiliation ID', data.affiliationNo || ''],
+    ['Email id', data.facultyEmail || ''],
+    ['Contact No  land Line and Mobile No', data.facultyPhone || ''],
+    ['Fax No', data.collegeFax || ''],
   ], 205);
   y -= 16;
 
@@ -328,13 +339,13 @@ export async function generateRecommendationLetterTemplatePdf(
   y -= 6;
   drawTablePaginated([
     ['College Name', data.collegeName || ''],
-    ['Principal Name', ''],
-    ['University affiliated to and affiliation No', data.universityName || ''],
-    ['AICTE Permanent Code', ''],
-    ['DTE Code', ''],
-    ['Email id', ''],
+    ['Principal Name', data.principalName || ''],
+    ['University affiliated to and affiliation No', data.affiliationNo || data.universityName || ''],
+    ['AICTE Permanent Code', data.aicteCode || ''],
+    ['DTE Code', data.dteCode || ''],
+    ['Email id', data.collegeEmail || ''],
     ['Contact No  land line and Mobile No', data.collegePhone || ''],
-    ['Fax No', ''],
+    ['Fax No', data.collegeFax || ''],
   ], 245);
   y -= 16;
 

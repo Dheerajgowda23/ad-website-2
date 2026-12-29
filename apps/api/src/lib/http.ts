@@ -43,6 +43,16 @@ export const errorHandler = (error: unknown, _req: Request, res: Response, _next
     });
     return;
   }
+  // Body-parser rejections (malformed JSON, oversized payload) are client errors.
+  const parserError = error as { type?: string; status?: number; statusCode?: number };
+  if (parserError?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON' } });
+    return;
+  }
+  if (parserError?.type === 'entity.too.large') {
+    res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' } });
+    return;
+  }
   logger.error({ err: error }, 'unhandled error');
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' } });
 };

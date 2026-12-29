@@ -9,7 +9,16 @@ export const createReferralSchema = z.object({
   studentEmail: emailSchema,
 });
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD');
+const dateOnly = (message = 'Must be YYYY-MM-DD') =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, message)
+    .refine((value) => {
+      const parsed = new Date(`${value}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    }, 'Enter a real calendar date (YYYY-MM-DD)');
+
+const isoDate = dateOnly('Must be YYYY-MM-DD');
 
 /** Admin & HR receipt register entry: a college recommendation letter received by post. */
 export const receiptEntrySchema = z.object({
@@ -67,7 +76,7 @@ export const revokeReferralSchema = z.object({
 
 export const studentDraftSchema = z.object({
   fullName: z.string().trim().max(100).optional().nullable(),
-  dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional().nullable(),
+  dob: dateOnly('Must be YYYY-MM-DD').optional().nullable(),
   fatherName: z.string().trim().max(100).optional().nullable(),
   gender: z.string().max(20).optional().nullable(),
   nationality: z.string().default('Indian').optional(),
@@ -82,6 +91,17 @@ export const studentDraftSchema = z.object({
   rollNumber: z.string().trim().max(40).optional().nullable(),
   collegeAddress: z.string().trim().max(300).optional().nullable(),
   collegePhone: z.string().trim().max(30).optional().nullable(),
+  collegeEmail: z.string().trim().max(150).optional().nullable(),
+  collegeFax: z.string().trim().max(30).optional().nullable(),
+  principalName: z.string().trim().max(100).optional().nullable(),
+  affiliationNo: z.string().trim().max(50).optional().nullable(),
+  aicteCode: z.string().trim().max(30).optional().nullable(),
+  dteCode: z.string().trim().max(30).optional().nullable(),
+  facultyName: z.string().trim().max(100).optional().nullable(),
+  facultyDesignation: z.string().trim().max(100).optional().nullable(),
+  facultyDepartment: z.string().trim().max(100).optional().nullable(),
+  facultyEmail: z.string().trim().max(150).optional().nullable(),
+  facultyPhone: z.string().trim().max(30).optional().nullable(),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS']).optional().nullable(),
   discipline: z.string().trim().max(100).optional().nullable(),
   branchCode: z.string().trim().max(20).optional().nullable(),
@@ -90,8 +110,8 @@ export const studentDraftSchema = z.object({
   yearOfStudy: z.string().trim().max(20).optional().nullable(),
   cgpa: z.number().min(0).max(10).optional().nullable(),
   durationWeeks: z.number().int().min(1).max(52).optional().nullable(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional().nullable(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD').optional().nullable(),
+  startDate: dateOnly('Must be YYYY-MM-DD').optional().nullable(),
+  endDate: dateOnly('Must be YYYY-MM-DD').optional().nullable(),
   topic: z.string().trim().max(250).optional().nullable(),
   synopsis: z
     .string()
@@ -108,7 +128,7 @@ export const studentDraftSchema = z.object({
 
 export const studentSubmitSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(100),
-  dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be YYYY-MM-DD'),
+  dob: dateOnly('Date of birth must be YYYY-MM-DD'),
   fatherName: z.string().trim().min(2, "Father's name is required").max(100),
   gender: z.string().min(1, 'Gender is required'),
   nationality: z.literal('Indian', {
@@ -125,6 +145,17 @@ export const studentSubmitSchema = z.object({
   rollNumber: z.string().trim().min(1, 'University roll / enrolment number is required').max(40),
   collegeAddress: z.string().trim().min(5, 'College address with PIN is required').max(300),
   collegePhone: z.string().trim().min(6, 'College contact number is required').max(30),
+  collegeEmail: z.string().trim().max(150).optional().nullable(),
+  collegeFax: z.string().trim().max(30).optional().nullable(),
+  principalName: z.string().trim().max(100).optional().nullable(),
+  affiliationNo: z.string().trim().max(50).optional().nullable(),
+  aicteCode: z.string().trim().max(30).optional().nullable(),
+  dteCode: z.string().trim().max(30).optional().nullable(),
+  facultyName: z.string().trim().max(100).optional().nullable(),
+  facultyDesignation: z.string().trim().max(100).optional().nullable(),
+  facultyDepartment: z.string().trim().max(100).optional().nullable(),
+  facultyEmail: z.string().trim().max(150).optional().nullable(),
+  facultyPhone: z.string().trim().max(30).optional().nullable(),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS'], {
     errorMap: () => ({ message: 'Category is required' }),
   }),
@@ -135,8 +166,8 @@ export const studentSubmitSchema = z.object({
   yearOfStudy: z.string().trim().min(1, 'Year of study is required').max(20),
   cgpa: z.number().min(0).max(10, 'CGPA must be between 0 and 10'),
   durationWeeks: z.number().int().min(4, 'Minimum duration is 4 weeks').max(52, 'Maximum duration is 52 weeks'),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Start date must be YYYY-MM-DD'),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'End date must be YYYY-MM-DD'),
+  startDate: dateOnly('Start date must be YYYY-MM-DD'),
+  endDate: dateOnly('End date must be YYYY-MM-DD'),
   topic: z.string().trim().min(5, 'Project topic is required').max(250),
   synopsis: z
     .string()
@@ -163,8 +194,8 @@ export const studentEditSchema = z.object({
   yearOfStudy: z.string().trim().min(1).max(20).optional(),
   cgpa: z.number().min(0).max(10).optional(),
   durationWeeks: z.number().int().min(4).max(52).optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  startDate: dateOnly().optional(),
+  endDate: dateOnly().optional(),
   topic: z.string().trim().min(5).max(250).optional(),
   synopsis: z
     .string()
@@ -183,6 +214,17 @@ export const studentEditSchema = z.object({
   rollNumber: z.string().trim().min(1).max(40).optional(),
   collegeAddress: z.string().trim().min(5).max(300).optional(),
   collegePhone: z.string().trim().min(6).max(30).optional(),
+  collegeEmail: z.string().trim().max(150).optional().nullable(),
+  collegeFax: z.string().trim().max(30).optional().nullable(),
+  principalName: z.string().trim().max(100).optional().nullable(),
+  affiliationNo: z.string().trim().max(50).optional().nullable(),
+  aicteCode: z.string().trim().max(30).optional().nullable(),
+  dteCode: z.string().trim().max(30).optional().nullable(),
+  facultyName: z.string().trim().max(100).optional().nullable(),
+  facultyDesignation: z.string().trim().max(100).optional().nullable(),
+  facultyDepartment: z.string().trim().max(100).optional().nullable(),
+  facultyEmail: z.string().trim().max(150).optional().nullable(),
+  facultyPhone: z.string().trim().max(30).optional().nullable(),
   category: z.enum(['GENERAL', 'OBC', 'SC', 'ST', 'EWS']).optional(),
   phone: z.string().regex(/^[6-9]\d{9}$/).optional(),
   altPhone: z.string().regex(/^[6-9]\d{9}$/).optional().nullable(),
@@ -237,7 +279,7 @@ export const committeeReviewSchema = z.object({
 export const directorDecisionSchema = z.object({
   decision: z.enum(['APPROVE', 'REJECT']),
   reason: z.string().trim().max(1000).optional(),
-  reportingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Reporting date must be YYYY-MM-DD').optional(),
+  reportingDate: dateOnly('Reporting date must be YYYY-MM-DD').optional(),
   capacityOverride: z.boolean().default(false).optional(),
 });
 
@@ -245,11 +287,16 @@ export const securityPassSchema = z.object({
   passNo: z.string().trim().min(3, 'Pass number is required').max(50),
 });
 
-export const attendanceEntrySchema = z.object({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be format YYYY-MM'),
-  presentDays: z.number().int().min(0, 'Present days cannot be negative').max(31, 'Max 31 days'),
-  totalDays: z.number().int().min(1, 'Total working days must be at least 1').max(31, 'Max 31 days'),
-});
+export const attendanceEntrySchema = z
+  .object({
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be format YYYY-MM'),
+    presentDays: z.number().int().min(0, 'Present days cannot be negative').max(31, 'Max 31 days'),
+    totalDays: z.number().int().min(1, 'Total working days must be at least 1').max(31, 'Max 31 days'),
+  })
+  .refine((value) => value.presentDays <= value.totalDays, {
+    path: ['presentDays'],
+    message: 'Present days cannot exceed total days',
+  });
 
 export const certificateIssueSchema = z.object({
   serialNo: z.string().trim().min(5).max(50).optional(),
