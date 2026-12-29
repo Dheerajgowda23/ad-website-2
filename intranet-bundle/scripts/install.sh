@@ -102,7 +102,7 @@ if [ "$SEED" = 1 ]; then
     || fail "Seeding failed. Inspect the output above."
   echo
   echo "Seeded logins, the three student sign-in codes and one case per status are in seed-output.txt."
-  echo "What to log in with and which case to open: docs/TEST-DATA.md"
+  echo "What to log in with, and the full step-by-step flow: docs/WORKFLOW.md"
 fi
 
 say "Installed"

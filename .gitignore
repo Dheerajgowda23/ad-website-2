@@ -24,3 +24,5 @@ intranet-bundle/prerequisites/linux/
 intranet-bundle/source/
 # Release archive written by scripts/build-intranet-bundle.sh.
 ada-portal-offline-*.zip
+# Copies of docs/WORKFLOW.md the same script puts in the bundle.
+intranet-bundle/docs/WORKFLOW.md

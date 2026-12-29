@@ -51,6 +51,9 @@ mkdir -p "$BUNDLE/db" "$BUNDLE/docs" "$BUNDLE/scripts"
 cp db/grants.sql db/init-roles.sh "$BUNDLE/db/"
 chmod +x "$BUNDLE/db/init-roles.sh"
 
+# One source of truth for the workflow: the file in docs/ ships in the bundle too.
+cp docs/WORKFLOW.md "$BUNDLE/docs/WORKFLOW.md"
+
 say "Archiving the application source (for audit; rebuilding needs internet)"
 mkdir -p "$BUNDLE/source"
 tar -czf "$BUNDLE/source/ada-portal-source-${VERSION}.tar.gz" \

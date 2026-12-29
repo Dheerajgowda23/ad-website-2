@@ -34,6 +34,16 @@ npm run dev:internal            # :5174
 
 No SMTP relay is configured in development, so **the one-time code is shown on screen** when `ALLOW_DEV_OTP=true`. You do not need a mailbox.
 
+On a PC with no internet, use the offline bundle instead (it contains the images, so nothing is built or downloaded there):
+
+```bash
+# Windows: powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+./scripts/install.sh                       # loads the images, starts the stack, seeds
+# students http://localhost:4000   staff http://localhost:4001
+```
+
+Everything below applies unchanged; only the URLs differ (`4000` and `4001`, not `5173` and `5174`). The bundle also carries this page as `docs/WORKFLOW.md` and the checks as `scripts/verify.mjs`.
+
 Reset the whole database to the documented data (this **deletes** it):
 
 ```bash
@@ -383,5 +393,5 @@ Staff (intranet), per account:
 - **Police clearance, photo ID and undertaking:** uploads exist and the reporting panel asks for them, but no rule blocks `DOCUMENT_VERIFIED` when one is missing.
 - **100% attendance:** enforced at certificate issue, not at completion.
 - **PG duration:** the form enforces 26–52 weeks; the API only checks that duration is present.
-- **Offline bundle 1.2.0:** the Docker images are built and released, but the air-gapped install has not been replayed on a clean PC in this session.
+- **Offline bundle 1.3.0:** the Docker images are built and released, but the air-gapped install has not been replayed on a clean PC in this session.
 - **`SECURITY_PASS`:** the state exists, but the pass action moves `DOCUMENT_VERIFIED` straight to `IN_TRAINING`.

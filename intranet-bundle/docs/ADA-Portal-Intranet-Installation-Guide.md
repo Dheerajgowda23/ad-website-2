@@ -1,7 +1,7 @@
 # ADA Internship & Project Work Portal
 ## Offline Intranet Installation and Operations Guide
 
-Version 1.1 - pilot installation | 8 December 2026
+Version 1.3 - pilot installation | 29 December 2026
 
 > This guide is written for the person installing the portal on a computer that has no internet access. Everything the portal needs is inside this folder. You will not download, build, or install anything from the internet on that machine.
 
@@ -18,7 +18,7 @@ This bundle is self-contained. It contains two Docker images (the application an
 
 | Component | Version in this bundle | Runs as |
 |---|---|---|
-| ada-portal-api | 1.2.0 (linux/amd64) | Two containers: public and internal |
+| ada-portal-api | 1.3.0 (linux/amd64) | Two containers: public and internal |
 | PostgreSQL | 16-alpine | One container, data in a Docker volume |
 | User interfaces | Built into the API image | Served by the same process as its API |
 
@@ -102,15 +102,14 @@ ada-portal-intranet/
   docker-compose.intranet.yml    the stack definition
   .env.example                   configuration template (installer writes .env)
   images/                        the two Docker images (the portal and its dependencies)
-    ada-portal-api-1.2.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API
+    ada-portal-api-1.3.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API
     postgres-16-alpine-linux-amd64.tar.gz       PostgreSQL 16
   db/grants.sql                  creates the two restricted database roles
   db/init-roles.sh               feeds the generated role passwords to grants.sql
   scripts/                       install, start, stop, status, logs, backup, restore,
                                  issue-referral, use-host, verify
                                  (.sh for Linux/macOS, .ps1 for Windows)
-  docs/                          this guide (PDF and DOCX), TESTING.md, TEST-DATA.md, gap
-    analysis
+  docs/                          this guide (PDF and DOCX), WORKFLOW.md, gap analysis
   SHA256SUMS.txt                 checksums to prove the copy is intact
 ```
 
@@ -242,7 +241,7 @@ Students cannot register. The seed creates three referral codes, each with a stu
 2. Enter one referral code, then the email from the same row. The portal shows who referred the student.
 3. Request the code (shown on screen in pilot mode), enter it, and the application opens in progress, with that student's personal and college details already filled in.
 
-A code stays usable by the student who claimed it: the same code and the same email open the existing application again (to finish the form, answer a correction, accept an offer or fetch the certificate). A different email is refused, so the code alone gives nothing away. To mint an extra code: .\scripts\issue-referral.ps1 (scripts/issue-referral.sh on Linux). TESTING.md section 5 has the course and project details that complete the application.
+A code stays usable by the student who claimed it: the same code and the same email open the existing application again (to finish the form, answer a correction, accept an offer or fetch the certificate). A different email is refused, so the code alone gives nothing away. To mint an extra code: .\scripts\issue-referral.ps1 (scripts/issue-referral.sh on Linux). The complete flow, step by step with the data to type, is in docs/WORKFLOW.md.
 
 ### 8.3 Receipt register (college letters by post)
 
@@ -275,7 +274,7 @@ The seed creates one application for every one of the 20 pipeline statuses, so e
 | ADA/INT/R/2026/0005 | REJECTED_ELIGIBILITY | 2002-08-09 | Meghna Das |
 | ADA/INT/R/2026/0006 | IN_PROGRESS | 2003-09-30 | Arjun Pillai |
 
-> Check one at http://localhost:4000 - application number plus date of birth. A wrong date returns not found, which is the check working. The full 20-case list, with what each case tests, is in docs/TEST-DATA.md; all of it is demonstration data, so delete it before real applications are accepted.
+> Check one at http://localhost:4000 - application number plus date of birth. A wrong date returns not found, which is the check working. The full 20-case list, with what each case tests, and the complete workflow, are in docs/WORKFLOW.md; all of it is demonstration data, so delete it before real applications are accepted.
 
 ## 9. Everyday operations
 

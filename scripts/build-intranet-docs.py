@@ -15,8 +15,8 @@ OUT = os.path.join(ROOT, "intranet-bundle", "docs")
 
 TITLE = "ADA Internship & Project Work Portal"
 SUBTITLE = "Offline Intranet Installation and Operations Guide"
-VERSION = "Version 1.1 - pilot installation"
-DATE = "8 December 2026"
+VERSION = "Version 1.3 - pilot installation"
+DATE = "29 December 2026"
 
 # --------------------------------------------------------------------------
 # Content. Blocks: h1/h2/h3/p/bullet/numbered/code/table/note/pagebreak
@@ -41,7 +41,7 @@ CONTENT = [
           "this guide."),
     ("table", [
         ["Component", "Version in this bundle", "Runs as"],
-        ["ada-portal-api", "1.2.0 (linux/amd64)", "Two containers: public and internal"],
+        ["ada-portal-api", "1.3.0 (linux/amd64)", "Two containers: public and internal"],
         ["PostgreSQL", "16-alpine", "One container, data in a Docker volume"],
         ["User interfaces", "Built into the API image", "Served by the same process as its API"],
     ]),
@@ -112,14 +112,14 @@ CONTENT = [
         "  docker-compose.intranet.yml    the stack definition",
         "  .env.example                   configuration template (installer writes .env)",
         "  images/                        the two Docker images (the portal and its dependencies)",
-        "    ada-portal-api-1.2.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API",
+        "    ada-portal-api-1.3.0-linux-amd64.tar.gz     Node 22 + all npm packages + both UIs + API",
         "    postgres-16-alpine-linux-amd64.tar.gz       PostgreSQL 16",
         "  db/grants.sql                  creates the two restricted database roles",
         "  db/init-roles.sh               feeds the generated role passwords to grants.sql",
         "  scripts/                       install, start, stop, status, logs, backup, restore,",
         "                                 issue-referral, use-host, verify",
         "                                 (.sh for Linux/macOS, .ps1 for Windows)",
-        "  docs/                          this guide (PDF and DOCX), TESTING.md, TEST-DATA.md, gap analysis",
+        "  docs/                          this guide (PDF and DOCX), WORKFLOW.md, gap analysis",
         "  SHA256SUMS.txt                 checksums to prove the copy is intact",
     ]),
     ("p", "Do not rename or move files out of the folder. The scripts find everything relative to their own "
@@ -239,8 +239,8 @@ CONTENT = [
     ("p", "A code stays usable by the student who claimed it: the same code and the same email open the "
           "existing application again (to finish the form, answer a correction, accept an offer or fetch "
           "the certificate). A different email is refused, so the code alone gives nothing away. To mint "
-          "an extra code: .\\scripts\\issue-referral.ps1 (scripts/issue-referral.sh on Linux). TESTING.md "
-          "section 5 has the course and project details that complete the application."),
+          "an extra code: .\\scripts\\issue-referral.ps1 (scripts/issue-referral.sh on Linux). The complete "
+          "flow, step by step with the data to type, is in docs/WORKFLOW.md."),
     ("h2", "8.3 Receipt register (college letters by post)"),
     ("p", "A college may still send a recommendation letter to the Director instead of using an employee "
           "referral code. Admin & HR opens Receipt register, records the receipt date, college, letter "
@@ -277,8 +277,8 @@ CONTENT = [
     ]),
     ("note", "Check one at http://localhost:4000 - application number plus date of birth. A wrong date "
              "returns not found, which is the check working. The full 20-case list, with what each case "
-             "tests, is in docs/TEST-DATA.md; all of it is demonstration data, so delete it before real "
-             "applications are accepted."),
+             "tests, and the complete workflow, are in docs/WORKFLOW.md; all of it is demonstration data, "
+             "so delete it before real applications are accepted."),
 
     ("h1", "9. Everyday operations"),
     ("table", [

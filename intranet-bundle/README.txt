@@ -1,5 +1,5 @@
 ADA INTERNSHIP & PROJECT WORK PORTAL
-Offline intranet bundle - version 1.2.0 (build 2026-12-09)
+Offline intranet bundle - version 1.3.0 (build 2026-12-29)
 =================================================================
 
 READ THIS FIRST
@@ -9,7 +9,7 @@ READ THIS FIRST
   intranet PC has no internet. That is the error you saw.
 
   Everything the portal needs is already inside this folder:
-    images\ada-portal-api-1.2.0-linux-amd64.tar.gz   the portal (API + both UIs)
+    images\ada-portal-api-1.3.0-linux-amd64.tar.gz   the portal (API + both UIs)
     images\postgres-16-alpine-linux-amd64.tar.gz     the database
     docker-compose.intranet.yml                      how to run them
     scripts\install.ps1 / install.sh                 one-command installer
@@ -43,14 +43,14 @@ WINDOWS - EXACT STEPS
      The seeded staff accounts are in seed-output.txt; sign in with the email
      and the six-digit code the portal shows on screen. The three student
      sign-in codes are fixed (LRDE-26-DEMU-G239, LRDE-26-DEMU-G476,
-     LRDE-26-DEMP-G58D) with their emails - see docs\TESTING.md section 5.
-     Every login and every seeded case, one per status, is listed on one page
-     in docs\TEST-DATA.md.
+     LRDE-26-DEMP-G58D) with their emails.
+     Every login, every seeded case, the full step-by-step workflow and the
+     data to type at each step are in one page: docs\WORKFLOW.md.
 
   5. Prove it works, in one command:
        docker compose -f docker-compose.intranet.yml --profile tools run --rm -T tools node /app/verify.mjs
      Every line must say PASS. Accounts, test data and what each check proves:
-       docs\TESTING.md   (read this before handing the PC over)
+       docs\WORKFLOW.md   (read this before handing the PC over)
 
   If you want other PCs on the intranet to reach it:
        powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -PortalHost 10.0.0.25
@@ -72,9 +72,9 @@ IF THE SCRIPT IS NOT AN OPTION - RUN IT BY HAND
   In PowerShell, inside this folder:
 
     docker load -i .\images\postgres-16-alpine-linux-amd64.tar.gz
-    docker load -i .\images\ada-portal-api-1.2.0-linux-amd64.tar.gz
+    docker load -i .\images\ada-portal-api-1.3.0-linux-amd64.tar.gz
     docker images
-      # you must see postgres:16-alpine and ada-portal-api:1.2.0
+      # you must see postgres:16-alpine and ada-portal-api:1.3.0
 
     docker compose -f docker-compose.intranet.yml up -d
     docker compose -f docker-compose.intranet.yml ps
@@ -135,11 +135,11 @@ WHAT THIS VERSION DOES NOT DO YET
   SMS, payments. See docs/GAP-ANALYSIS.md before promising a go-live date.
 
 FULL INSTRUCTIONS
-  docs/TESTING.md                                   (run, test, credentials)
-  docs/TEST-DATA.md                                 (what to log in with, which case tests what)
+  docs/WORKFLOW.md                                  (the whole flow, the data to type, what to test)
   docs/ADA-Portal-Intranet-Installation-Guide.pdf   (print this)
   docs/ADA-Portal-Intranet-Installation-Guide.docx  (editable)
   docs/ADA-Portal-Intranet-Installation-Guide.md
+  docs/TESTING.md, docs/TEST-DATA.md                (older notes; WORKFLOW.md is current)
 
 Keep .env (created at install) and seed-output.txt with the installation records.
 Neither is inside the image tarballs.
