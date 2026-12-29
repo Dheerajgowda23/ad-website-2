@@ -4,9 +4,9 @@
 
 **Audience.** Anyone picking this up cold — the Director's office, Admin & HR, a new developer, or an AI coding agent. Part I needs no technical knowledge. Parts IV–VI are for engineers.
 
-**Status.** Product code `0.1.0`; offline release `intranet-v1.1.0`; last commit covered `90b30aa`.
+**Status.** Product code `0.1.0`; offline release `intranet-v1.2.0`; last commit covered `f5fa2e4`.
 **Repository:** <https://github.com/Dheerajgowda23/ad-website-2> (public, branch `main`).
-**Release:** <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0>.
+**Release:** <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.2.0>.
 
 **Sources this document is built from**
 
@@ -952,10 +952,10 @@ docker compose up -d db
 npm test
 ```
 
-65 tests (9 files):
+78 tests (10 files):
 
 - **Hermetic:** RBAC, zone split, OTP, PDF/feature flags.
-- **Postgres-backed:** login flow, workflow lifecycle, access scope, receipt register, guideline rules. These run as the real runtime roles, so a missing grant fails an assertion instead of surfacing as a 500. They clean up their own rows and use the dev database — there is no separate `ada_portal_test` yet.
+- **Postgres-backed:** login flow, workflow lifecycle, access scope, receipt register, guideline rules, nomination, student documents. These run as the real runtime roles, so a missing grant fails an assertion instead of surfacing as a 500. They clean up their own rows. A separate `ada_portal_test` database can be created for manual testing; see the notes in `intranet-bundle/docs/TEST-DATA.md`.
 
 No browser E2E. No CI.
 
@@ -998,8 +998,8 @@ Seed quirks:
 
 The office PC has no internet. Do **not** run plain `docker compose up` there: it tries to pull `node:22-slim` and `postgres:16-alpine`.
 
-- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.1.0>
-- Asset: `ada-portal-offline-1.1.0.zip`, 323,935,195 bytes, SHA-256 `d9507e6c63863504ed67c8a064f073bb5572045ae28ed257a8b1b1618baba8ce`.
+- Release: <https://github.com/Dheerajgowda23/ad-website-2/releases/tag/intranet-v1.2.0>
+- Asset: `ada-portal-offline-1.2.0.zip`, 328,025,211 bytes, SHA-256 `af125b707304dada422f700d4a3f1cdc695c7c029cee6f3af6ad460d7c8ac8d2`.
 - Extract, start Docker Desktop, then:
 
 ```powershell
@@ -1019,7 +1019,7 @@ Scripts: `install`, `start`, `stop`, `status`, `backup`, `restore`, `issue-refer
 ## 38. Rebuilding the release
 
 ```bash
-./scripts/build-intranet-bundle.sh 1.1.0
+./scripts/build-intranet-bundle.sh 1.2.0
 ```
 
 Needs internet and buildx; rebuilds the `linux/amd64` images, regenerates the docs/checksums, and produces the zip.
@@ -1071,8 +1071,8 @@ Current UI, captured from the running demo stack on 8 Dec 2026. Demo data only.
 | Notifications | Queued; delivered with SMTP |
 | Audit | Every transition, actor/role/IP/before/after/reason |
 | Security | Zone split, CSRF, rate limits (per mailbox and per network), alerting, Aadhaar minimisation |
-| Tests | 65 API tests green on 8 Dec 2026 |
-| Offline bundle | Built, installer verified, both zones healthy, release published (v1.1.0 matches this tree) |
+| Tests | 78 API tests green on 29 Dec 2026 |
+| Offline bundle | Built, installer verified, both zones healthy, release published (v1.2.0 matches this tree) |
 | Seed | 7 staff, 3 student codes, 20 applications at every stage, 1 certificate |
 
 **Verified on 8 Dec 2026** against a clean database built from the current tree:
@@ -1173,7 +1173,7 @@ Each item is independently shippable. Do them in this order unless the Director 
 - **Document keys are content-hashed and immutable**; uploads create new versions. Never overwrite or hard-delete.
 - **STUDENT sessions are scoped to one application**; every public query must filter by the session's `applicationId`.
 - **The public zone has no staff router at all**; do not "hide" internal links instead of splitting the build.
-- **Dev image tag is `ada-portal-api:dev`; release image is `ada-portal-api:1.1.0`.** The intranet compose defaults to `1.1.0` via `ADA_IMAGE_TAG`.
+- **Dev image tag is `ada-portal-api:dev`; release image is `ada-portal-api:1.2.0`.** The intranet compose defaults to `1.2.0` via `ADA_IMAGE_TAG`.
 - **`.env` is never committed.** The installer generates random secrets per host.
 - **`ALLOW_DEV_OTP` must be false in production.**
 - **`FILE_ENCRYPTION_KEY` must be backed up with the database.**

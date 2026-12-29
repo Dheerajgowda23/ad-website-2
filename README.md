@@ -269,7 +269,8 @@ bound to the first verified email in a single transaction and an application is 
 
 ## Rules carried by the schema
 
-- Only `aadhaar_last4` plus a keyed `aadhaar_ref_hash`; no full Aadhaar anywhere (`maskAadhaar`).
+- Only the Aadhaar first 2 and last 4 digits (`aadhaar_first2`, `aadhaar_last4`) plus a keyed
+  `aadhaar_ref_hash`; the full number is never stored (`maskAadhaar` shows `48XXXXXX8873`).
 - No college account, no college login, no college email — the college letter is a scanned upload.
 - `application_revisions` is append-only; `applications.revision` is the optimistic guard.
 - Soft deletes (`deleted_at`) on every table that could otherwise be destroyed.
